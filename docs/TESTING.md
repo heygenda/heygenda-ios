@@ -7,7 +7,7 @@
 | XCUITest, functional: four tabs and module switcher, quick add + complete + Undo, task detail (steps, file, tag), rich note in the shared editor, search, sign-in screen, Dynamic Type at Accessibility XL with Apple's accessibility audit | `xcodebuild test -project HeyGenda.xcodeproj -scheme HeyGenda -destination 'platform=iOS Simulator,name=iPhone 16 Pro' -skip-testing:HeyGendaUITests/HeyGendaUITests/testScreenshots` | CI `build-and-test` |
 | XCUITest, screenshots (small and large iPhone, light and dark), compared with the reviewed baselines | `scripts/screenshots.sh`, `tools/visual_compare.py` | CI `screenshots` (every push and pull request) |
 | UI quality gate: design lint of HeyGendaKit (tokens, tags, contrast, no literals) and its negative fixtures | `python3 -I tools/design_lint.py`; `python3 -m unittest discover -s tools -p "test_*.py"` | CI `ui-gate` |
-| Two devices against the real backend devserver | see heygenda-macos [TESTING.md](https://github.com/alondrauno/heygenda-macos/blob/main/docs/TESTING.md#end-to-end-against-the-real-backend) | local; passed 2026-12-10 (two devices, shared lists between two accounts, guest-to-account migration) |
+| Two devices against the real backend devserver | see heygenda-macos [TESTING.md](https://github.com/heygenda/heygenda-macos/blob/main/docs/TESTING.md#end-to-end-against-the-real-backend) | local; passed 2026-12-10 (two devices, shared lists between two accounts, guest-to-account migration) |
 
 The development Mac has no Xcode, so the iOS build, the simulator tests and the iPhone screenshots were run only in CI;
 their results are in the Actions run of each commit (artifact `ios-dev-build` holds the simulator app and the
@@ -26,4 +26,4 @@ set from `store-screenshots`). Look at every changed image at real size in both 
 reviewed set to `main` together, naming the changed images and the reason. CI never commits to `main`. Local gate:
 `git config core.hooksPath .githooks`, stage, `python3 -I tools/quality_gate.py` (the hooks refuse a UI-affecting
 commit or push without a passing report for that tree). `design/`, `tools/` and the gate are the same as in
-heygenda-macos ([TESTING.md](https://github.com/alondrauno/heygenda-macos/blob/main/docs/TESTING.md#ui-quality-gate-al1-spec-0014)).
+heygenda-macos ([TESTING.md](https://github.com/heygenda/heygenda-macos/blob/main/docs/TESTING.md#ui-quality-gate-al1-spec-0014)).

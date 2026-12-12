@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Compare with heygenda-macos/HeyGendaKit (main)
         run: |
-          git clone --depth 1 https://github.com/alondrauno/heygenda-macos.git /tmp/mac
+          git clone --depth 1 https://github.com/heygenda/heygenda-macos.git /tmp/mac
           mine="$(scripts/kit-hash.sh)"; theirs="$(/tmp/mac/scripts/kit-hash.sh)"
           echo "iphone $mine / mac $theirs"
           if [ "$mine" != "$theirs" ]; then

@@ -4,7 +4,7 @@ Requirements: macOS with Xcode 16+ (iOS 17+ simulator) and XcodeGen (`brew insta
 generated from `project.yml` and not committed.
 
 ```sh
-git clone git@github.com:alondrauno/heygenda-ios.git && cd heygenda-ios
+git clone git@github.com:heygenda/heygenda-ios.git && cd heygenda-ios
 xcodegen generate && open HeyGenda.xcodeproj
 ```
 

@@ -7,8 +7,8 @@ iPhone takes Android's (`design/Theme.kt`). Tokens live in `HeyGendaKit/Sources/
 
 | Light (Mac) | Dark (Mac) |
 | --- | --- |
-| ![My Day, light](https://raw.githubusercontent.com/alondrauno/heygenda-macos/main/docs/screenshots/macos/light/my-day.png) | ![My Day, dark](https://raw.githubusercontent.com/alondrauno/heygenda-macos/main/docs/screenshots/macos/dark/my-day.png) |
-| ![Notes, light](https://raw.githubusercontent.com/alondrauno/heygenda-macos/main/docs/screenshots/macos/light/notes-editor-table-picture.png) | ![Calendar, dark](https://raw.githubusercontent.com/alondrauno/heygenda-macos/main/docs/screenshots/macos/dark/calendar-month.png) |
+| ![My Day, light](https://raw.githubusercontent.com/heygenda/heygenda-macos/main/docs/screenshots/macos/light/my-day.png) | ![My Day, dark](https://raw.githubusercontent.com/heygenda/heygenda-macos/main/docs/screenshots/macos/dark/my-day.png) |
+| ![Notes, light](https://raw.githubusercontent.com/heygenda/heygenda-macos/main/docs/screenshots/macos/light/notes-editor-table-picture.png) | ![Calendar, dark](https://raw.githubusercontent.com/heygenda/heygenda-macos/main/docs/screenshots/macos/dark/calendar-month.png) |
 
 ## Tokens
 

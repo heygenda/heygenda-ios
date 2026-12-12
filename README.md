@@ -2,7 +2,7 @@
 
 # Hey Genda for iPhone (DEV)
 
-[![ci](https://github.com/alondrauno/heygenda-ios/actions/workflows/ci.yml/badge.svg)](https://github.com/alondrauno/heygenda-ios/actions/workflows/ci.yml)
+[![ci](https://github.com/heygenda/heygenda-ios/actions/workflows/ci.yml/badge.svg)](https://github.com/heygenda/heygenda-ios/actions/workflows/ci.yml)
 
 Native iPhone client of Hey Genda, a personal to-do app, with the layout of the Android app: My Day, Planned (list and
 calendar) and Lists tabs, a module switcher for Calendar and Contacts, Search, Tags, Settings and Plan for me; local first
@@ -40,14 +40,14 @@ Details: [docs/DEV-SETUP.md](docs/DEV-SETUP.md).
 
 ## Shared code
 
-`HeyGendaKit/` is a mirror of [heygenda-macos](https://github.com/alondrauno/heygenda-macos)'s canonical copy; CI fails
+`HeyGendaKit/` is a mirror of [heygenda-macos](https://github.com/heygenda/heygenda-macos)'s canonical copy; CI fails
 when they differ. Change it there and run `scripts/sync-kit.sh`.
 
 ## Related repositories
 
-[heygenda-macos](https://github.com/alondrauno/heygenda-macos) · [heygenda-android](https://github.com/alondrauno/heygenda-android) (reference client) ·
-[heygenda-windows](https://github.com/alondrauno/heygenda-windows) · [heygenda-backend](https://github.com/alondrauno/heygenda-backend) (API and contract) ·
-[heygenda-www](https://github.com/alondrauno/heygenda-www)
+[heygenda-macos](https://github.com/heygenda/heygenda-macos) · [heygenda-android](https://github.com/heygenda/heygenda-android) (reference client) ·
+[heygenda-windows](https://github.com/heygenda/heygenda-windows) · [heygenda-backend](https://github.com/heygenda/heygenda-backend) (API and contract) ·
+[heygenda-www](https://github.com/heygenda/heygenda-www)
 
 ## License
 
