@@ -98,8 +98,10 @@ public enum Discovery {
         guard text.hasPrefix(prefix) else { return nil }
         var host = String(text.dropFirst(prefix.count))
         if host.hasSuffix("/") { host.removeLast() }
-        // The Dev zone moves to heygenda.dev (AL1-SPEC-0017) while alondra1.dev keeps serving: both are Dev.
-        let domains = environment == "prod" ? ["heygenda.com"] : environment == "dev" ? ["heygenda.dev", "alondra1.dev"] : []
+        // Todelora (AL1-SPEC-0028 R04): todelora.dev becomes the Dev zone; heygenda.dev and alondra1.dev keep serving
+        // installed clients, so all three are Dev. A signed manifest decides which of them is listed.
+        let domains = environment == "prod" ? ["todelora.com", "heygenda.com"]
+            : environment == "dev" ? ["todelora.dev", "heygenda.dev", "alondra1.dev"] : []
         let label = "[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?"
         guard domains.contains(where: { domain in
             matches(host, "^(api|\(label)-api)\\.\(NSRegularExpression.escapedPattern(for: domain))$")

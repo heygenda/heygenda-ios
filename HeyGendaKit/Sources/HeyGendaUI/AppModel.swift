@@ -54,7 +54,7 @@ public struct BuildEnvironment: Sendable {
         var fixed: URL?
         if let raw = env["HEYGENDA_API_BASE_URL"] ?? (Bundle.main.object(forInfoDictionaryKey: "HeyGendaAPIBaseURL") as? String),
            let url = URL(string: raw), let host = url.host,
-           ["127.0.0.1", "localhost"].contains(host) || ["heygenda.dev", "alondra1.dev"].contains(where: { host == "api.\($0)" || host.hasSuffix("-api.\($0)") }) {
+           ["127.0.0.1", "localhost"].contains(host) || ["todelora.dev", "heygenda.dev", "alondra1.dev"].contains(where: { host == "api.\($0)" || host.hasSuffix("-api.\($0)") }) {
             fixed = url
         }
         let set = { (key: String) in !(env[key] ?? "").isEmpty }
