@@ -29,10 +29,15 @@ public struct BuildEnvironment: Sendable {
     /// The public website of this environment (heygenda-www `environments.dev.siteUrl`): legal pages and plans. The DEV
     /// build links only the Dev website, never production.
     public let website: URL?
+    /// App Store subscriptions in the sandbox (AL1-SPEC-0002, D-036): only with HEYGENDA_STORE_BILLING=sandbox, never in
+    /// demo runs. Even then nothing is offered until the server can verify App Store transactions.
+    public let storeBilling: Bool
 
-    public init(name: String, fixedAPI: URL?, feedbackURL: URL?, platform: String, demo: Bool = false, website: URL? = nil) {
+    public init(name: String, fixedAPI: URL?, feedbackURL: URL?, platform: String, demo: Bool = false, website: URL? = nil,
+                storeBilling: Bool = false) {
         self.name = name; self.fixedAPI = fixedAPI; self.feedbackURL = feedbackURL; self.platform = platform; self.demo = demo
         self.website = website ?? BuildEnvironment.website(for: name)
+        self.storeBilling = storeBilling && !demo && name == "dev"
     }
 
     /// The Dev website only; other environments have none in this build (no production links in a DEV app).
@@ -55,7 +60,8 @@ public struct BuildEnvironment: Sendable {
         let set = { (key: String) in !(env[key] ?? "").isEmpty }
         let demo = env["HEYGENDA_FIXTURES"] == "1" || set("HEYGENDA_SCREENSHOT") || set("HEYGENDA_PROFILE")
         return BuildEnvironment(name: "dev", fixedAPI: fixed,
-                                feedbackURL: URL(string: "https://github.com/todelora/heygenda-www/issues/new/choose"), platform: platform, demo: demo)
+                                feedbackURL: URL(string: "https://github.com/todelora/heygenda-www/issues/new/choose"), platform: platform, demo: demo,
+                                storeBilling: env["HEYGENDA_STORE_BILLING"] == "sandbox")
     }
 }
 
@@ -127,6 +133,8 @@ public final class AppModel {
     /// Optional usage statistics (AL1-SPEC-0011): off unless turned on in Settings → Privacy & data; unavailable in
     /// fixture, demo, screenshot and UI-test runs.
     public let telemetry: Telemetry
+    /// App Store subscriptions (sandbox only, AL1-SPEC-0002); inert unless `environment.storeBilling`.
+    public let storeBilling: AppStoreBilling
     /// Mirrors `telemetry.enabled` for the Settings toggle.
     public private(set) var usageStatistics = false
     private var lifecycleObservers: [NSObjectProtocol] = []
@@ -185,6 +193,7 @@ public final class AppModel {
         telemetry = Telemetry(store: DefaultsTelemetryStore(prefs), transport: telemetryTx, platform: environment.platform,
                               now: now ?? Date.init, account: { client.signedIn ? client.session?.userId : nil },
                               available: !environment.demo, autoFlush: telemetryTransport == nil)
+        storeBilling = AppStoreBilling(enabled: environment.storeBilling)
         usageStatistics = telemetry.enabled
         session = api.session
         fileLimits = cachedFileLimits()
@@ -193,6 +202,8 @@ public final class AppModel {
         if notesOn { workspace.purgeOldTrash() }
         OpenedCopies.removeAll() // attachment copies handed to other apps last time (CTRL-13)
         shared.app = self
+        storeBilling.app = self
+        storeBilling.start()
         observe()
         reload()
         startTelemetry()

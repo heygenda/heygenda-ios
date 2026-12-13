@@ -231,13 +231,46 @@ struct PlansSection: View {
                 Text(failed ? "Plans can't be shown right now. Check the connection and try again." : "Loading…").foregroundStyle(p.muted)
             }
         } header: { Text("Plans") } footer: {
-            Text("Prices include VAT. " + PlanCatalog.notForSale)
+            Text("Prices include VAT. " + (model.storeBilling.offered ? "" : PlanCatalog.notForSale))
         }
         .task {
             do {
                 try await model.ensureEndpoints()
                 catalog = try await model.api.planCatalog()
             } catch { failed = true }
+            await model.storeBilling.load()
+        }
+        if model.storeBilling.offered { StoreSubscribeSection() }
+    }
+}
+
+/// App Store subscriptions (AL1-SPEC-0002, sandbox only): annual first, monthly as the plain alternative (D-033), the
+/// store's own prices, restore and manage. Shown only when the build enables the store and the server can verify.
+struct StoreSubscribeSection: View {
+    @Environment(\.palette) var p
+    @Environment(AppModel.self) var model
+    @Environment(\.openURL) var openURL
+
+    var body: some View {
+        let store = model.storeBilling
+        Section {
+            switch store.eligibility() {
+            case .available(let plan):
+                ForEach(store.offers(for: plan)) { offer in
+                    Button { Task { await store.purchase(offer) } } label: {
+                        LabeledContent(plan == .family ? "Family & Friends" : "Personal", value: offer.priceLine)
+                    }
+                    .disabled(store.busy)
+                    .accessibilityIdentifier("StoreOffer-\(offer.id)")
+                }
+            case let other:
+                if let text = other.explanation { Text(text).foregroundStyle(p.muted) }
+            }
+            Button("Restore purchases") { Task { await store.restore() } }.disabled(store.busy)
+            Button("Manage subscription in the App Store") { openURL(AppStoreBilling.manageURL) }
+            if let message = store.message { Text(message).font(.caption).foregroundStyle(p.muted).accessibilityIdentifier("StoreMessage") }
+        } header: { Text("Subscribe") } footer: {
+            Text("Billed by the App Store to your Apple ID. Renews until you cancel in the App Store; cancel at least 24 hours before the period ends.")
         }
     }
 }
