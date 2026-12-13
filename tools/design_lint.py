@@ -1,4 +1,4 @@
-"""Design-system checks for HeyGendaKit, shared by heygenda-macos and heygenda-ios (AL1-SPEC-0014 §11.3;
+"""Design-system checks for HeyGendaKit, shared by todelora/macos and todelora/ios (AL1-SPEC-0014 §11.3;
 heygenda-strategy quality/UI-QUALITY-GATE.md).
 
 - Every Palette in HeyGendaKit/Sources/HeyGendaUI/Theme.swift (desktopLight, desktopDark, phoneLight, phoneDark)

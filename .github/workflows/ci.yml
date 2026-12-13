@@ -17,17 +17,17 @@ concurrency:
 
 jobs:
   kit-mirror:
-    # HeyGendaKit is shared with heygenda-macos (canonical copy). The mirror here must be identical.
+    # HeyGendaKit is shared with todelora/macos (canonical copy). The mirror here must be identical.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Compare with heygenda-macos/HeyGendaKit (main)
+      - name: Compare with todelora/macos/HeyGendaKit (main)
         run: |
-          git clone --depth 1 https://github.com/todelora/heygenda-macos.git /tmp/mac
+          git clone --depth 1 https://github.com/todelora/macos.git /tmp/mac
           mine="$(scripts/kit-hash.sh)"; theirs="$(/tmp/mac/scripts/kit-hash.sh)"
           echo "iphone $mine / mac $theirs"
           if [ "$mine" != "$theirs" ]; then
-            echo "::error::HeyGendaKit differs from heygenda-macos main. Run heygenda-macos/scripts/sync-kit.sh and commit the mirror."
+            echo "::error::HeyGendaKit differs from todelora/macos main. Run todelora/macos/scripts/sync-kit.sh and commit the mirror."
             exit 1
           fi
 
@@ -98,7 +98,7 @@ jobs:
 
   ui-gate:
     # Design lint (AL1-SPEC-0014 §11.3) of the mirrored HeyGendaKit against the pinned design system, with the
-    # negative fixtures of the lint and of the visual comparison (same tools as heygenda-macos).
+    # negative fixtures of the lint and of the visual comparison (same tools as todelora/macos).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

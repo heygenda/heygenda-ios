@@ -1,6 +1,6 @@
 // swift-tools-version:6.0
 // HeyGendaKit: the shared core (models, rules, storage, sync, cloud) and shared SwiftUI of the Apple clients.
-// Canonical copy: heygenda-macos/HeyGendaKit. Mirrored unchanged into heygenda-ios/HeyGendaKit (scripts/sync-kit.sh).
+// Canonical copy: todelora/macos/HeyGendaKit. Mirrored unchanged into todelora/ios/HeyGendaKit (scripts/sync-kit.sh).
 import PackageDescription
 
 let package = Package(

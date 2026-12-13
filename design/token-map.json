@@ -1,5 +1,5 @@
 {
-  "$comment": "How HeyGendaKit's Palette fields (HeyGendaKit/Sources/HeyGendaUI/Theme.swift) map to the pinned design system (design/tokens, AL1-SPEC-0014 §6). tools/design_lint.py checks the four palettes (desktop and phone, light and dark), the tag palette and the contrast of the pairs drawn on each other, and refuses color literals elsewhere in the Swift sources unless sourceExceptions lists them with a reason. A string is the same token in both themes; 'name.light' takes one theme's value; an {value, reason} object is an exception; {light, dark} picks per theme. heygenda-ios mirrors HeyGendaKit and this file.",
+  "$comment": "How HeyGendaKit's Palette fields (HeyGendaKit/Sources/HeyGendaUI/Theme.swift) map to the pinned design system (design/tokens, AL1-SPEC-0014 §6). tools/design_lint.py checks the four palettes (desktop and phone, light and dark), the tag palette and the contrast of the pairs drawn on each other, and refuses color literals elsewhere in the Swift sources unless sourceExceptions lists them with a reason. A string is the same token in both themes; 'name.light' takes one theme's value; an {value, reason} object is an exception; {light, dark} picks per theme. todelora/ios mirrors HeyGendaKit and this file.",
   "palettes": {
     "desktop": {
       "chrome": "page",

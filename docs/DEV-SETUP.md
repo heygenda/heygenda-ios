@@ -4,7 +4,7 @@ Requirements: macOS with Xcode 16+ (iOS 17+ simulator) and XcodeGen (`brew insta
 generated from `project.yml` and not committed.
 
 ```sh
-git clone git@github.com:todelora/heygenda-ios.git && cd heygenda-ios
+git clone git@github.com:todelora/ios.git && cd ios
 xcodegen generate && open HeyGenda.xcodeproj
 ```
 
@@ -19,7 +19,7 @@ dev API>` (otherwise the signed DEV discovery is used).
 Tokens are stored in the Keychain (service `com.alondra1.ios.dev`, this device only); app data is excluded from backup
 and protected until first unlock. Never put credentials in `.env` or the repository.
 
-The core package `HeyGendaKit/` mirrors heygenda-macos; its unit tests run with `cd HeyGendaKit && swift test` on any Mac
+The core package `HeyGendaKit/` mirrors todelora/macos; its unit tests run with `cd HeyGendaKit && swift test` on any Mac
 (Command Line Tools are enough). Background sync uses `BGAppRefreshTask` (`com.alondra1.ios.dev.sync`); the system
 decides when it runs. To trigger it in the debugger:
 `e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"com.alondra1.ios.dev.sync"]`.

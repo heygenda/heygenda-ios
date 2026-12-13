@@ -2,8 +2,8 @@
 
 Client audit for [AL1-SPEC-0020](https://github.com/todelora/strategy/blob/main/13-specifications/in-progress/AL1-SPEC-0020-security-resilience-resource-protection.md)
 CTRL-13 ("secure credential storage, local databases, TLS validation, session termination, redacted logs, temporary
-files, permissions, dependencies and signed distribution; MASVS for mobile"). Reviewed 2026-12-10 on heygenda-macos
-`candidates/mac-gate` (HeyGendaKit, the Mac shell) and heygenda-ios `candidates/apple-gate` (the iPhone shell, the same
+files, permissions, dependencies and signed distribution; MASVS for mobile"). Reviewed 2026-12-10 on todelora/macos
+`candidates/mac-gate` (HeyGendaKit, the Mac shell) and todelora/ios `candidates/apple-gate` (the iPhone shell, the same
 HeyGendaKit). The same file is kept in both repositories. Server-side enforcement is the backend's; the clients never
 rely on their own checks for authorization (plans, quotas and roles are answered by the server and shown as such).
 

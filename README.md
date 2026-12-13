@@ -2,7 +2,7 @@
 
 # Todelora for iPhone (DEV)
 
-[![ci](https://github.com/todelora/heygenda-ios/actions/workflows/ci.yml/badge.svg)](https://github.com/todelora/heygenda-ios/actions/workflows/ci.yml)
+[![ci](https://github.com/todelora/ios/actions/workflows/ci.yml/badge.svg)](https://github.com/todelora/ios/actions/workflows/ci.yml)
 
 Native iPhone client of Todelora, a personal to-do app, with the layout of the Android app: My Day, Planned (list and
 calendar) and Lists tabs, a module switcher for Calendar and Contacts, Search, Tags, Settings and Plan for me; local first
@@ -40,12 +40,12 @@ Details: [docs/DEV-SETUP.md](docs/DEV-SETUP.md).
 
 ## Shared code
 
-`HeyGendaKit/` is a mirror of [heygenda-macos](https://github.com/todelora/heygenda-macos)'s canonical copy; CI fails
+`HeyGendaKit/` is a mirror of [todelora/macos](https://github.com/todelora/macos)'s canonical copy; CI fails
 when they differ. Change it there and run `scripts/sync-kit.sh`.
 
 ## Related repositories
 
-[heygenda-macos](https://github.com/todelora/heygenda-macos) · [heygenda-android](https://github.com/todelora/android) (reference client) ·
+[todelora/macos](https://github.com/todelora/macos) · [heygenda-android](https://github.com/todelora/android) (reference client) ·
 [heygenda-windows](https://github.com/todelora/windows) · [heygenda-backend](https://github.com/todelora/backend) (API and contract) ·
 [heygenda-www](https://github.com/todelora/www)
 

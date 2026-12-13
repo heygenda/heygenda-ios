@@ -1,6 +1,6 @@
 {
   "$comment": "UI quality gate of the iPhone app (AL1-SPEC-0014 §10; tools/quality_gate.py, the same file as in every app repository). Prerequisites: Swift 6 toolchain, Python 3; the iOS build and XCUITests need Xcode and run in CI (jobs kit-tests, build-and-test, ui-gate and screenshots) on the exact commit.",
-  "repository": "heygenda-ios",
+  "repository": "ios",
   "designVersionFile": "design/DESIGN_SYSTEM_VERSION",
   "uiPaths": ["HeyGendaKit/Sources/HeyGendaUI/", "App/", "UITests/", "docs/screenshots/iphone/", "design/", "tools/",
               "scripts/screenshots.sh", "project.yml", "HeyGendaKit/Package.swift", "ui-gate.json"],
