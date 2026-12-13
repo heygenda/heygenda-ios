@@ -5,6 +5,9 @@ import SwiftUI
 // the same rules as heygenda-web src/ui/PlannedView.tsx. The mode is remembered on this device and the selected date
 // is kept when switching. On the Mac the month shows the selected day's agenda beside it; on the iPhone a date (or
 // "+N more") opens its agenda and Month brings the same month back. Color tags paint task labels (ColorTag).
+// Rescheduling (§6.1/6.2): drag a task label onto another day (Mac), or Move to previous day / next day / date… from its
+// menu (both apps; on the Mac also the Task menu for the selected task); Undo restores the task. New task on a date
+// from a day's menu or the agenda day's "+" button. Projected repeats are never moved on their own.
 
 public extension AppModel {
     /// The effective color tag of every tagged task (first recognized color in palette order).
@@ -34,6 +37,13 @@ public struct PlannedView: View {
     @State private var date: CalendarDate?
     @State private var listFilter: String?
     @State private var tagFilter: String?
+    /// The day a dragged task is over (drop highlight).
+    @State private var dropTarget: CalendarDate?
+    /// "Move to date…": the task being moved.
+    @State private var moving: TodoTask?
+    /// "New task on <date>": the day and the title typed.
+    @State private var creatingOn: CalendarDate?
+    @State private var newTitle = ""
 
     public init(compact: Bool, selectedTask: String? = nil, openTask: @escaping (String) -> Void) {
         self.compact = compact; self.selectedTask = selectedTask; self.openTask = openTask
@@ -69,6 +79,39 @@ public struct PlannedView: View {
         // Calendar adoption (AL1-SPEC-0023 §8): which mode is opened, never what it shows.
         .onAppear { model.track(.plannerOpened(model.plannedMode)) }
         .onChange(of: model.plannedMode) { _, m in model.track(.plannerOpened(m)) }
+        .sheet(item: $moving) { t in MoveToDateSheet(task: t).environment(model).environment(\.palette, p) }
+        .alert(creatingOn.map { "New task on " + Format.longDay($0) } ?? "", isPresented: Binding(get: { creatingOn != nil }, set: { if !$0 { creatingOn = nil } })) {
+            TextField("Title", text: $newTitle)
+            Button("Create") { if let d = creatingOn { addTask(newTitle, on: d) }; creatingOn = nil }
+            Button("Cancel", role: .cancel) { creatingOn = nil }
+        }
+    }
+
+    /// Creates a task due on `d` through the same path as the agenda's quick add (the filtered list, else the default
+    /// list for new tasks).
+    func addTask(_ title: String, on d: CalendarDate) {
+        model.attempt {
+            let t = try model.workspace.addTask(title: title, listId: listFilter, due: d)
+            model.taskAdded(in: .planned)
+            if !compact { openTask(t.id) }
+        }
+    }
+
+    func startNewTask(on d: CalendarDate) { newTitle = ""; creatingOn = d }
+
+    /// Drops a dragged task (its id) on a day: the due date becomes that day, the time stays.
+    func drop(_ items: [String], on d: CalendarDate) -> Bool {
+        items.reduce(false) { done, id in model.reschedule(id, to: d) || done }
+    }
+
+    /// The keyboard and touch alternative to dragging (shown before the usual task menu).
+    @ViewBuilder func moveMenu(_ t: TodoTask) -> some View {
+        if t.dueDate != nil {
+            Button("Move to previous day") { model.reschedule(t.id, byDays: -1) }
+            Button("Move to next day") { model.reschedule(t.id, byDays: 1) }
+        }
+        Button("Move to date…") { moving = t }
+        Divider()
     }
 
     // MARK: Toolbar
@@ -231,6 +274,7 @@ public struct PlannedView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Format.longDay(d) + ", " + count + (isToday ? ", today" : ""))
             .accessibilityAddTraits(isSel ? .isSelected : [])
+            .accessibilityAction(named: "New task on " + Format.longDay(d)) { startNewTask(on: d) }
             ForEach(shown) { e in label(e, colors[e.task.id], wide: false) }
             if more > 0 {
                 Button { openDay(d); model.track(.plannerOverflowOpened) } label: {
@@ -244,8 +288,13 @@ public struct PlannedView: View {
         .padding(3)
         // Desktop cells share the height so the whole 4–6 week grid fits the window (AL1-SPEC-0024 §6.1).
         .frame(maxWidth: .infinity, minHeight: compact ? 84 : 40, maxHeight: .infinity, alignment: .topLeading)
-        .background(isSel ? p.selected : weekend || !inMonth ? p.raised : p.panel)
-        .overlay { if isSel { Rectangle().stroke(p.accent, lineWidth: 1.5) } }
+        .background(isSel || dropTarget == d ? p.selected : weekend || !inMonth ? p.raised : p.panel)
+        .overlay { if isSel || dropTarget == d { Rectangle().stroke(p.accent, lineWidth: dropTarget == d ? 2 : 1.5) } }
+        .contentShape(Rectangle())
+        .contextMenu { Button("New task on " + Format.longDay(d) + "…") { startNewTask(on: d) } }
+        .dropDestination(for: String.self) { items, _ in drop(items, on: d) } isTargeted: { over in
+            if over { dropTarget = d } else if dropTarget == d { dropTarget = nil }
+        }
     }
 
     /// A task label: time, title on one line, the color tag as a subtle fill with an accent bar; completed is subdued and
@@ -275,7 +324,11 @@ public struct PlannedView: View {
         .buttonStyle(.plain)
         .help(t.title)
         .accessibilityLabel(parts.compactMap { $0 }.joined(separator: ", "))
-        .contextMenu { if !e.projected { TaskMenu(task: t) } }
+        .contextMenu { if !e.projected { moveMenu(t); TaskMenu(task: t) } }
+        #if os(macOS)
+        // Drag onto another day to reschedule (a projected repeat is not the task's own date, so it does not move).
+        .modifier(NavDraggable(payload: e.projected ? nil : t.id, title: t.title))
+        #endif
     }
 
     // MARK: Agenda
@@ -299,9 +352,17 @@ public struct PlannedView: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
                 Text(Format.longDay(d)).appFont(compact ? 15 : 14, .semibold).foregroundStyle(p.text)
+                    .accessibilityAddTraits(.isHeader)
                 if let rel { Text("· " + rel).appFont(compact ? 15 : 14).foregroundStyle(p.accent) }
+                Spacer(minLength: 0)
+                Button { startNewTask(on: d) } label: {
+                    Image(systemName: "plus").foregroundStyle(p.accent)
+                        .frame(width: compact ? Space.touch : 24, height: compact ? Space.touch : 24).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("New task on " + Format.longDay(d))
+                .accessibilityLabel("New task on " + Format.longDay(d))
             }
-            .accessibilityAddTraits(.isHeader)
             if entries.isEmpty { Text("Nothing planned.").font(.subheadline).foregroundStyle(p.muted) }
             if !allDay.isEmpty { agendaRows(timed.isEmpty ? nil : "All day", allDay, colors) }
             if !timed.isEmpty { agendaRows(allDay.isEmpty ? nil : "Timed", timed, colors) }
@@ -316,7 +377,10 @@ public struct PlannedView: View {
             }
         }
         .padding(Space.m)
-        .background(RoundedRectangle(cornerRadius: Radius.card).fill(p.panel))
+        .background(RoundedRectangle(cornerRadius: Radius.card).fill(dropTarget == d ? p.selected : p.panel))
+        .dropDestination(for: String.self) { items, _ in drop(items, on: d) } isTargeted: { over in
+            if over { dropTarget = d } else if dropTarget == d { dropTarget = nil }
+        }
     }
 
     @ViewBuilder func agendaRows(_ title: String?, _ entries: [PlannedCalendar.Entry], _ colors: [String: ColorTag]) -> some View {
@@ -337,5 +401,39 @@ public struct PlannedView: View {
                 }
             }
         }
+    }
+}
+
+/// "Move to date…" (AL1-SPEC-0024 §6.1/6.2): the keyboard and touch alternative to dragging a task to another day. The
+/// picker shows calendar dates in the app's zone; the task keeps its due time.
+struct MoveToDateSheet: View {
+    @Environment(\.palette) var p
+    @Environment(AppModel.self) var model
+    @Environment(\.dismiss) var dismiss
+    let task: TodoTask
+    @State private var date: Date?
+
+    var body: some View {
+        let current = date ?? (task.dueDate ?? model.today).startOfDay(in: model.zone)
+        NavigationStack {
+            Form {
+                DatePicker("Due", selection: Binding(get: { current }, set: { date = $0 }), displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .environment(\.timeZone, model.zone)
+                if let time = task.dueTime {
+                    Text("Keeps its time, " + Format.time(time, use24h: model.use24h) + ".").font(.footnote).foregroundStyle(p.muted)
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Move to date")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Move") { model.reschedule(task.id, to: CalendarDate(current, in: model.zone)); dismiss() }
+                }
+            }
+        }
+        .macSheetFrame(minWidth: 360, minHeight: 420)
+        .presentationDetents([.medium, .large])
     }
 }

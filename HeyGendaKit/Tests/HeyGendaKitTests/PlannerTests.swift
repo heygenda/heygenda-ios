@@ -90,3 +90,73 @@ struct PlannerTests {
         #expect(PlannedCalendar.cellCapacity(width: 1440) == 4)
     }
 }
+
+/// AL1-SPEC-0024 §6.1/6.2: rescheduling from Planned (drag and drop, Move to previous/next day, Move to date…), the same
+/// rule as heygenda-web `rescheduleTask`: only the due date changes.
+@Suite("Planned rescheduling")
+struct PlannedRescheduleTests {
+    @Test func dateOnlyStaysDateOnlyAndKeepsEverythingElse() throws {
+        var t = task("a", due: "2026-12-08", rule: RecurrenceRule(frequency: .monthly, anchor: d("2026-11-08")))
+        t.startDate = d("2026-12-01")
+        t.important = true
+        t.reminders = [TaskReminder(id: "r", at: LocalDateTime(date: d("2026-12-08"), time: LocalTime("08:00:00")!))]
+        let moved = try #require(PlannedCalendar.reschedule(t, to: d("2026-12-15")))
+        #expect(moved.dueDate == d("2026-12-15"))
+        #expect(moved.dueTime == nil)
+        // Nothing but the due date differs (rule and anchor, start, importance, reminders, ids).
+        var back = moved
+        back.dueDate = t.dueDate
+        #expect(back.json == t.json)
+        #expect(PlannedCalendar.reschedule(t, to: d("2026-12-08")) == nil) // same day: nothing to do
+    }
+
+    @Test func timedKeepsItsLocalTimeAcrossDaylightSavingInAmsterdam() throws {
+        let ams = try #require(TimeZone(identifier: "Europe/Amsterdam"))
+        // Saturday 28 March 2026 09:00 CET → Monday 30 March 09:00 CEST (clocks go forward on Sunday the 29th).
+        let t = task("t", due: "2026-03-28", time: "09:00:00")
+        let moved = try #require(PlannedCalendar.reschedule(t, to: d("2026-03-30")))
+        #expect(moved.dueTime == LocalTime("09:00:00"))
+        let before = t.dueDate!.at(t.dueTime!).instant(in: ams), after = moved.dueDate!.at(moved.dueTime!).instant(in: ams)
+        #expect(after.timeIntervalSince(before) == 47 * 3600) // two calendar days, one hour shorter
+        #expect(LocalTime(after, in: ams) == LocalTime("09:00:00"))
+        #expect(Instant.format(after) == "2026-03-30T07:00:00Z")
+        // And back across the October change, a day at a time: 25 October 2026 has 25 hours.
+        let oct = task("o", due: "2026-10-24", time: "23:30:00")
+        let next = try #require(PlannedCalendar.reschedule(oct, byDays: 1))
+        #expect(next.dueDate == d("2026-10-25") && next.dueTime == LocalTime("23:30:00"))
+        #expect(next.dueDate!.at(next.dueTime!).instant(in: ams).timeIntervalSince(oct.dueDate!.at(oct.dueTime!).instant(in: ams)) == 25 * 3600)
+    }
+
+    @Test func crossesMonthAndYearBoundaries() {
+        #expect(PlannedCalendar.reschedule(task("a", due: "2026-12-31"), byDays: 1)?.dueDate == d("2027-01-01"))
+        #expect(PlannedCalendar.reschedule(task("a", due: "2027-01-01"), byDays: -1)?.dueDate == d("2026-12-31"))
+        #expect(PlannedCalendar.reschedule(task("a", due: "2028-02-28"), byDays: 1)?.dueDate == d("2028-02-29"))
+        #expect(PlannedCalendar.reschedule(task("a", due: "2026-02-28"), byDays: 1)?.dueDate == d("2026-03-01"))
+        #expect(PlannedCalendar.reschedule(task("a", due: "2026-11-30", time: "18:15:00"), byDays: 1)?.dueTime == LocalTime("18:15:00"))
+        // Undated tasks have no day to move from; zero days is no move.
+        #expect(PlannedCalendar.reschedule(task("u"), byDays: 1) == nil)
+        #expect(PlannedCalendar.reschedule(task("a", due: "2026-12-08"), byDays: 0) == nil)
+    }
+
+    @Test func weekStartPlaysNoPart() {
+        // The same drop in a Sunday-first and a Monday-first grid: the target cell's date is the due date.
+        let t = task("a", due: "2026-12-08")
+        for first in [1, 2, 7] {
+            let target = PlannedCalendar.monthWeeks(d("2026-12-08"), firstWeekday: first).flatMap { $0 }.first { $0 == d("2026-12-13") }!
+            #expect(PlannedCalendar.reschedule(t, to: target)?.dueDate == d("2026-12-13"))
+        }
+    }
+
+    @Test func undoRestoresTheTaskExactly() throws {
+        let ws = try memoryWorkspace(zone: TimeZone(identifier: "Europe/Amsterdam")!)
+        var t = try ws.addTask(title: "Dentist", due: d("2026-11-23"))
+        t.dueTime = LocalTime("09:30:00")
+        ws.save(t)
+        let before = try #require(ws.task(t.id))
+        ws.save(try #require(PlannedCalendar.reschedule(before, byDays: 1)))
+        #expect(ws.task(t.id)?.dueDate == d("2026-11-24"))
+        #expect(ws.task(t.id)?.dueTime == LocalTime("09:30:00"))
+        ws.restore(.task, before.json) // what Undo does
+        #expect(ws.task(t.id)?.json == before.json)
+    }
+}

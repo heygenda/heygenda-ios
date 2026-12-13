@@ -356,6 +356,31 @@ public final class AppModel {
         }
     }
 
+    /// Reschedules a task to another due date (Planned drag and drop, Move to previous/next day, Move to date…, the Mac
+    /// Task menu): the same write as changing the due date in the task details (`Workspace.save`), with the rule of
+    /// ``PlannedCalendar/reschedule(_:to:)``; Undo puts the task back exactly as it was. Returns false when nothing moved.
+    @discardableResult
+    public func reschedule(_ taskId: String, to date: CalendarDate) -> Bool {
+        guard let task = workspace.task(taskId), let moved = PlannedCalendar.reschedule(task, to: date) else { return false }
+        return applyReschedule(task, moved)
+    }
+
+    /// Moves a dated task's due date by whole days (-1 previous day, +1 next day), with Undo.
+    @discardableResult
+    public func reschedule(_ taskId: String, byDays days: Int) -> Bool {
+        guard let task = workspace.task(taskId), let moved = PlannedCalendar.reschedule(task, byDays: days) else { return false }
+        return applyReschedule(task, moved)
+    }
+
+    private func applyReschedule(_ task: TodoTask, _ moved: TodoTask) -> Bool {
+        let before = task.json
+        workspace.save(moved)
+        offerUndo("Moved to " + Format.relativeDay(moved.dueDate ?? today, today: today)) { [weak self] in
+            self?.workspace.restore(.task, before)
+        }
+        return true
+    }
+
     public func delete(_ task: TodoTask) {
         guard let json = workspace.deleteTask(task.id) else { return }
         track(.taskDeleted)

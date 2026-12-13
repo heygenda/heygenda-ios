@@ -93,8 +93,9 @@ final class HeyGendaUITests: XCTestCase {
         let app = launch(tab: "lists")
         for key in ["myday", "important", "planned"] { XCTAssertTrue(app.buttons["nav-view-\(key)"].waitForExistence(timeout: 5), key) }
         XCTAssertFalse(app.buttons["nav-view-upcoming"].exists, "Upcoming waits under More views")
-        XCTAssertTrue(app.buttons["New list"].exists)
-        XCTAssertTrue(app.buttons["New group"].exists)
+        // Waited for like the views above: on a loaded simulator these can render a moment after them.
+        XCTAssertTrue(app.buttons["New list"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["New group"].waitForExistence(timeout: 5))
         // More views follows the lists, below the fold on a phone.
         let more = app.descendants(matching: .any).matching(identifier: "nav-more-views").firstMatch
         for _ in 0..<4 where !more.isHittable { app.swipeUp() }

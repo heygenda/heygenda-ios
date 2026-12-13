@@ -109,6 +109,26 @@ public enum PlannedCalendar {
         date...date.adding(days: max(1, days) - 1)
     }
 
+    /// Rescheduling (AL1-SPEC-0024 §6.1/6.2, the same rule as heygenda-web `rescheduleTask`): the task with its due date
+    /// set to `date`, or nil when nothing changes. Only `dueDate` changes: a due time is a local wall-clock time, so a
+    /// timed task stays timed at the same local time (09:00 stays 09:00 across a DST change) and a date-only task stays
+    /// date-only; the repeat rule (and its anchor), start date, reminders and everything else are kept, as when the due
+    /// date is changed in the task details. Calendar dates never shift between time zones, and the week start plays no
+    /// part. Undo is restoring the task's JSON as it was before.
+    public static func reschedule(_ task: TodoTask, to date: CalendarDate) -> TodoTask? {
+        guard task.dueDate != date else { return nil }
+        var t = task
+        t.dueDate = date
+        return t
+    }
+
+    /// "Move to previous day" (-1) / "Move to next day" (+1): the due date moved by whole days; nil for an undated task
+    /// or no move.
+    public static func reschedule(_ task: TodoTask, byDays days: Int) -> TodoTask? {
+        guard let due = task.dueDate, days != 0 else { return nil }
+        return reschedule(task, to: due.adding(days: days))
+    }
+
     /// How many task labels fit a month cell before "+N more" (text is never shrunk to fit more).
     public static func cellCapacity(width: Double) -> Int { width < 600 ? 2 : width < 1024 ? 3 : 4 }
 }
