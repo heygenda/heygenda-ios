@@ -216,6 +216,13 @@ public struct SectionHeader: View {
 
 /// The Undo snackbar and transient messages, shown over the content for a few seconds.
 public struct UndoBar: View {
+    /// How long Undo stays: 5 seconds. UI tests on slow shared simulators set HEYGENDA_UNDO_SECONDS (1 to 60) so the
+    /// button cannot disappear between finding it and tapping it; nothing else reads it.
+    static let seconds: Int = {
+        guard let raw = ProcessInfo.processInfo.environment["HEYGENDA_UNDO_SECONDS"], let n = Int(raw), (1...60).contains(n) else { return 5 }
+        return n
+    }()
+
     @Environment(\.palette) var p
     @Environment(AppModel.self) var model
     public init() {}
@@ -224,7 +231,7 @@ public struct UndoBar: View {
             if let undo = model.undo {
                 bar(undo.message, action: ("Undo", { undo.undo(); model.undo = nil }))
                     .task(id: undo.id) {
-                        try? await Task.sleep(nanoseconds: 5_000_000_000)
+                        try? await Task.sleep(nanoseconds: UInt64(UndoBar.seconds) * 1_000_000_000)
                         if model.undo?.id == undo.id { model.undo = nil }
                     }
             } else if let toast = model.toast {

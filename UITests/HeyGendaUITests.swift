@@ -34,7 +34,8 @@ final class HeyGendaUITests: XCTestCase {
     }
 
     func testQuickAddCompleteAndUndo() {
-        let app = launch()
+        // Undo stays 30 s here: on a loaded simulator the 5-second toast could vanish between finding and tapping it.
+        let app = launch(extra: ["HEYGENDA_UNDO_SECONDS": "30"])
         let field = app.textFields["New task title"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
