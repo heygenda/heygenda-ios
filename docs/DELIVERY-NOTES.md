@@ -61,6 +61,25 @@ the foreground; App Store screenshot set from the Release build (`scripts/store-
 `store-screenshots`, `docs/store/iphone`); the same UI gate and hooks as the Mac. iOS build, XCUITests and the kit on
 the iOS Simulator run in CI only (no Xcode on the development Mac).
 
+## Todelora rebranding (2026-12-13, AL1-SPEC-0028 R03/R06, DEV)
+
+Run on the owner's Mac (heygenda-strategy `11-planning/rebranding/TODELORA_NAMING_MAP.md`).
+
+- **Done:** the product name the user sees is Todelora (Todelora Dev / "Todelora (Dev)" for this build): home-screen name "Todelora Dev",
+  settings, welcome, reminders, errors and permission texts. Wordmark per D-040: one word, "Tode" in the primary text token, "lora" in the accent
+  token, accessible name "Todelora" (`WordmarkTests`). Links `todelora://` open invitations and task/note links;
+  `heygenda://` and the earlier schemes stay as aliases; `app.todelora.dev` join links are accepted next to the old
+  hosts. App Store product identifiers are `com.todelora.subscription.*` (none was ever created under the old name).
+  Links to renamed repositories point at `todelora/<component>`. iPhone screenshots regenerated in CI
+  and reviewed (see the merge commit).
+- **Kept (naming map "Keep"):** bundle ids `com.alondra1.mac.dev` / `com.alondra1.ios.dev`, data folders, Keychain
+  service, database file, preference keys, `HEYGENDA_*` launch variables, `HeyGenda*` code and target names, the
+  `heygenda.dev` website and API hosts (the `todelora.dev` endpoints are not live yet).
+- **Pending:** the repository names `heygenda-macos` / `heygenda-ios` (owner renames them to `todelora/macos` and
+  `todelora/ios` in GitHub; links then follow); the shared notes editor's two strings (heygenda-backend
+  `contract/notes-editor`, R05); `todelora.dev` website and API (R04/R05); the legacy-brand scanner treating
+  "Hey Genda" as retired (strategy `scripts/legacy_brand_scan.py`, R11).
+
 ## Store billing, client side (2026-12-13, AL1-SPEC-0002)
 
 Highest-priority `ready` specification for Apple (D-036 authorizes DEV and sandbox work). Client side only; nothing
