@@ -6,7 +6,7 @@ import UserNotifications
 /// edits, cancelled on complete or delete. Delivery is best effort (the OS decides); nothing claims guaranteed timing.
 /// Permission is requested only when a reminder is turned on (REM-PERM-01).
 public final class NotificationScheduler: ReminderScheduler, @unchecked Sendable {
-    /// Lock-screen privacy: only "Hey Genda reminder" is shown (on by default, like Android).
+    /// Lock-screen privacy: only "Todelora reminder" is shown (on by default, like Android).
     public var privacy = true
     private var center: UNUserNotificationCenter? {
         // Notifications need an app bundle: unit tests (`xctest`, which on the iOS Simulator has a bundle identifier but
@@ -28,7 +28,7 @@ public final class NotificationScheduler: ReminderScheduler, @unchecked Sendable
 
     private func content(title: String, body: String, category: String, route: String) -> UNMutableNotificationContent {
         let c = UNMutableNotificationContent()
-        c.title = privacy ? "Hey Genda reminder" : title
+        c.title = privacy ? "Todelora reminder" : title
         if !privacy { c.body = body }
         c.sound = .default
         c.threadIdentifier = category

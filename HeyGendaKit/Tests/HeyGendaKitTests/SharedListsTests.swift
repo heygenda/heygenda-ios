@@ -315,14 +315,14 @@ struct SharedListsTests {
         #expect(msg(409, "OWNERSHIP_TRANSFER_REQUIRED").contains("another member the owner"))
         #expect(msg(403, "FORBIDDEN") == "Your role in this list does not allow this.")
         #expect(msg(503, "SHARED_LISTS_UNAVAILABLE").contains("not available"))
-        #expect(msg(500, "INTERNAL") == "The Hey Genda cloud is busy. Try again in a moment.")
+        #expect(msg(500, "INTERNAL") == "The Todelora cloud is busy. Try again in a moment.")
         #expect(SharedListRules.message(for: APIError.network()) == "This needs a connection. Try again when you're online.")
         #expect(SharedListRules.message(for: CocoaError(.fileNoSuchFile)) == "Something went wrong. Try again.")
     }
 
     @Test func invitationLinksAreReadOnlyFromKnownLinks() {
         let token = "a1l_" + String(repeating: "x", count: 20) // synthetic, never a real invitation
-        for link in ["heygenda://shared/join#\(token)", "alondra1://shared/join#\(token)", "alondra1-dev://shared/join#\(token)",
+        for link in ["todelora://shared/join#\(token)", "https://app.todelora.dev/shared/join#\(token)", "heygenda://shared/join#\(token)", "alondra1://shared/join#\(token)", "alondra1-dev://shared/join#\(token)",
                      "heygenda://shared/join?token=\(token)", "heygenda://shared/join/#\(token)", "https://app.heygenda.dev/shared/join#\(token)"] {
             #expect(SharedListRules.inviteToken(from: URL(string: link)!) == token, "\(link)")
         }

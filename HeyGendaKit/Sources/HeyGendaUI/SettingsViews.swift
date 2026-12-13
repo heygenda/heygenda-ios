@@ -134,7 +134,7 @@ struct FeaturesSettings: View {
                     Text("Your earlier choice could not be read, so only To-do is on. Nothing was deleted: turn on the tools you use.")
                         .font(.callout).foregroundStyle(p.muted)
                 }
-            } header: { Text("Your Hey Genda experience") }
+            } header: { Text("Your Todelora experience") }
             Section {
                 LabeledContent {
                     Text("Always on").foregroundStyle(p.muted)
@@ -143,7 +143,7 @@ struct FeaturesSettings: View {
                 }
                 .accessibilityElement(children: .combine)
                 Toggle(isOn: Binding(get: { model.features.mail }, set: { model.setModule(.mail, on: $0) })) {
-                    described("Mail", "Manage your email from Hey Genda. Email is not available on the Mac yet: Mail shows a page that says so.")
+                    described("Mail", "Manage your email from Todelora. Email is not available on the Mac yet: Mail shows a page that says so.")
                 }
                 .accessibilityIdentifier("FeatureMail")
                 Toggle(isOn: Binding(get: { model.features.notes }, set: { model.setModule(.notes, on: $0) })) {
@@ -214,7 +214,7 @@ struct AccountSettings: View {
                 }
             } else {
                 Section {
-                    Text("Hey Genda works fully on this device. Sign in to sync with your other devices and to use Plan for me. There is no password: we email you a 6-digit code.")
+                    Text("Todelora works fully on this device. Sign in to sync with your other devices and to use Plan for me. There is no password: we email you a 6-digit code.")
                         .font(.callout).foregroundStyle(p.muted)
                 }
                 Section("Sign in or create an account") {
@@ -242,18 +242,18 @@ struct AccountSettings: View {
                 Section {
                     Text("By continuing you agree to the Terms of Service and acknowledge the Privacy Policy.").font(.caption).foregroundStyle(p.muted)
                     LegalLinks()
-                    Text("Development build: connects to the Hey Genda Dev cloud only.").font(.caption).foregroundStyle(p.muted)
+                    Text("Development build: connects to the Todelora Dev cloud only.").font(.caption).foregroundStyle(p.muted)
                 }
             }
             if let error { Section { Text(error).foregroundStyle(p.danger) } }
         }
         .formStyle(.grouped)
         .task { await model.refreshAccount() }
-        .confirmationDialog("Sign out of Hey Genda?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+        .confirmationDialog("Sign out of Todelora?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out and keep data on this device") { Task { await model.signOut(removeData: false) } }
             Button("Sign out and remove this account's data", role: .destructive) { Task { await model.signOut(removeData: true) } }
         } message: { Text("Kept data comes back only when this account signs in again. Unsent changes are kept with it.") }
-        .confirmationDialog("Delete your Hey Genda account?", isPresented: $confirmDeleteAccount, titleVisibility: .visible) {
+        .confirmationDialog("Delete your Todelora account?", isPresented: $confirmDeleteAccount, titleVisibility: .visible) {
             Button("Delete account", role: .destructive) {
                 Task {
                     do { try await model.api.deleteAccount(); await model.signOut(removeData: false) }
@@ -348,9 +348,9 @@ struct NotificationSettings: View {
         @Bindable var m = model
         Form {
             Toggle("Hide details on the lock screen", isOn: $m.lockScreenPrivacy)
-            Text("With this on, reminders only say “Hey Genda reminder”. Reminders are scheduled on this device; the system decides the exact delivery time.")
+            Text("With this on, reminders only say “Todelora reminder”. Reminders are scheduled on this device; the system decides the exact delivery time.")
                 .font(.caption).foregroundStyle(p.muted)
-            if denied { Text("Notifications are turned off for Hey Genda in System Settings.").foregroundStyle(p.danger) }
+            if denied { Text("Notifications are turned off for Todelora in System Settings.").foregroundStyle(p.danger) }
             Button("Allow notifications") { Task { _ = await model.notifier.requestPermission(); denied = await model.notifier.authorizationDenied() } }
         }
         .formStyle(.grouped)
@@ -408,7 +408,7 @@ struct PrivacySettings: View {
         Form {
             Section("On this device") {
                 Text("\(c[.task] ?? 0) tasks, \(c[.list] ?? 0) lists, \(c[.note] ?? 0) notes, \(c[.event] ?? 0) events, \(c[.tag] ?? 0) tags")
-                Text("Hey Genda has no ads. Its data is excluded from iCloud backup; sign-in tokens stay in the Keychain on this device only.")
+                Text("Todelora has no ads. Its data is excluded from iCloud backup; sign-in tokens stay in the Keychain on this device only.")
                     .font(.caption).foregroundStyle(p.muted)
             }
             // Optional usage statistics (AL1-SPEC-0011 §6): the Web and Android apps' choice and words.
@@ -442,7 +442,7 @@ struct PrivacySettings: View {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             model.attempt {
-                guard let doc = try JSONValue.parse(Data(contentsOf: url)).object else { throw WorkspaceError("This file is not an Hey Genda to-do export.") }
+                guard let doc = try JSONValue.parse(Data(contentsOf: url)).object else { throw WorkspaceError("This file is not a Todelora to-do export.") }
                 try TodoTransfer.import(doc, into: model.workspace)
                 model.show("Tasks imported")
             }

@@ -299,10 +299,11 @@ public enum SharedListRules {
 
     // MARK: Invitation links (§3.3)
 
-    /// The custom schemes that may carry an invitation: this app's own, the legacy one, and the Dev web page's.
-    public static let linkSchemes: Set<String> = ["heygenda", "alondra1", "alondra1-dev"]
+    /// The custom schemes that may carry an invitation: this app's own first, then the earlier ones and
+    /// the Dev web page's.
+    public static let linkSchemes: Set<String> = ["todelora", "heygenda", "alondra1", "alondra1-dev"]
     /// The Web app hosts whose join page (`/shared/join#<code>`) may be opened by the app.
-    public static let webHosts: Set<String> = ["app.heygenda.dev", "app.alondra1.dev"]
+    public static let webHosts: Set<String> = ["app.todelora.dev", "app.heygenda.dev", "app.alondra1.dev"]
 
     static let tokenPattern = "^a1l_[A-Za-z0-9_-]{10,124}$"
 
@@ -369,7 +370,7 @@ public enum SharedListRules {
             return "Sign in again to use shared lists."
         default:
             if e.status == 401 { return "Sign in again to use shared lists." }
-            if e.status >= 500 || e.status == 429 { return "The Hey Genda cloud is busy. Try again in a moment." }
+            if e.status >= 500 || e.status == 429 { return "The Todelora cloud is busy. Try again in a moment." }
             return "Something went wrong. Try again."
         }
     }

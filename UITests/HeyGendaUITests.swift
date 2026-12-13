@@ -134,7 +134,7 @@ final class HeyGendaUITests: XCTestCase {
                 // Navigation-bar items cap their text size and show the Large Content Viewer instead (HIG). The two-tone
                 // wordmark of the module switcher is such an item (AL1-SPEC-0026); any other Dynamic Type issue fails.
                 let id = issue.element?.identifier ?? "", label = issue.element?.label ?? ""
-                let barItem = issue.auditType == .dynamicType && (["module-switcher", "wordmark"].contains(id) || ["Hey Genda", "Switch module"].contains(label))
+                let barItem = issue.auditType == .dynamicType && (["module-switcher", "wordmark"].contains(id) || ["Todelora", "Switch module"].contains(label))
                 if !barItem { print("accessibility audit: \(issue.compactDescription) id=\(id) label=\(label)") }
                 return barItem
             }

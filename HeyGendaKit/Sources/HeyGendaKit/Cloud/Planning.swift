@@ -93,7 +93,7 @@ public enum PlanningError: Error, LocalizedError, Sendable, Equatable {
 
 /// The shared words of the Plan for me unlock banner (analytics spec §8.2; the same on Web, Windows and Android).
 public enum MagicGateText {
-    public static let accountTitle = "Unlock Magic with an Hey Genda account"
+    public static let accountTitle = "Unlock Magic with a Todelora account"
     public static let accountBody = "Create an account or sign in, then choose a plan to use AI-powered productivity features. " +
         "Your existing local tasks, notes and other data stay on your device unless you choose to synchronize them."
     public static let planTitle = "Plan for me is part of Personal and Friends & Family"

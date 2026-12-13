@@ -17,7 +17,7 @@ public enum TodoTransfer {
     /// Objects already present with the same id are replaced by the document's copy.
     public static func `import`(_ doc: JSONObject, into ws: Workspace) throws {
         guard doc.string("format") == "alondra1-todo", doc.int("version") == 1 else {
-            throw WorkspaceError("This file is not an Hey Genda to-do export.")
+            throw WorkspaceError("This file is not a Todelora to-do export.")
         }
         try ws.store.write { db in
             for g in (doc.array("groups") ?? []).compactMap(\.object) { try Store.put(.group, g, in: db) }

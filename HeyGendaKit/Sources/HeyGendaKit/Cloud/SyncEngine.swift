@@ -146,7 +146,7 @@ public actor SyncEngine {
             if var s = api.session { s.syncEnabled = false; api.session = s }
             set(.errorPermanent, "You no longer have access to this space. Sync stopped; your local data is kept.")
         } else if e.status >= 500 || e.status == 429 || e.status == 408 {
-            set(.errorRetryable, "The cloud is busy. Hey Genda will retry.")
+            set(.errorRetryable, "The cloud is busy. Todelora will retry.")
         } else {
             set(.errorPermanent, e.message)
         }

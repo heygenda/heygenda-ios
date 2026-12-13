@@ -488,7 +488,7 @@ public struct TaskDetailView: View {
                     Task {
                         let granted = await model.notifier.requestPermission()
                         if !granted, await model.notifier.authorizationDenied() {
-                            model.show("Notifications are off for Hey Genda. Turn them on in System Settings to get reminders.")
+                            model.show("Notifications are off for Todelora. Turn them on in System Settings to get reminders.")
                         }
                     }
                     var t = task

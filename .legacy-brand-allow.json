@@ -72,7 +72,7 @@
     },
     {
       "path": "project.yml",
-      "match": "bundleIdPrefix: com\\.alondra1|\\[alondra1, heygenda(, alondra1-dev)?\\]",
+      "match": "bundleIdPrefix: com\\.alondra1|\\[(todelora, )?alondra1, heygenda(, alondra1-dev)?\\]",
       "reason": "bundle id prefix registered with Apple; deep-link scheme carried by scheduled notifications",
       "compatibility": "a new bundle id is a different app; notifications scheduled by an existing install",
       "removal": "never for registered apps"

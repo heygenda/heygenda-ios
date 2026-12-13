@@ -361,7 +361,7 @@ struct MagicGateTests {
     }
 
     @Test func theBannerUsesTheSharedWording() {
-        #expect(MagicGateText.title(.account) == "Unlock Magic with an Hey Genda account")
+        #expect(MagicGateText.title(.account) == "Unlock Magic with a Todelora account")
         #expect(MagicGateText.body(.account).hasPrefix("Create an account or sign in, then choose a plan to use AI-powered productivity features."))
         #expect(MagicGateText.body(.plan).contains("plans can't be bought in the app"))
     }
