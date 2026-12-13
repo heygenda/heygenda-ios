@@ -183,7 +183,7 @@ public final class EditorController: NSObject, WKScriptMessageHandler, WKNavigat
 
     func openLink(_ href: String) {
         guard let url = URL(string: href), let scheme = url.scheme?.lowercased() else { return }
-        if scheme == "alondra" || scheme == "alondra1" || scheme == "heygenda" {
+        if scheme == "alondra" || scheme == "alondra1" || scheme == "heygenda" || scheme == "todelora" {
             let id = url.lastPathComponent
             switch url.host {
             case "task": model.route = .task(id)

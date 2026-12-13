@@ -30,7 +30,7 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Hey Genda Dev
+        CFBundleDisplayName: Todelora Dev
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
@@ -38,14 +38,14 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
-        NSContactsUsageDescription: Hey Genda shows and edits the contacts on this iPhone. They stay in Contacts and are never uploaded.
-        NSPhotoLibraryAddUsageDescription: Hey Genda saves pictures from your notes only when you ask.
+        NSContactsUsageDescription: Todelora shows and edits the contacts on this iPhone. They stay in Contacts and are never uploaded.
+        NSPhotoLibraryAddUsageDescription: Todelora saves pictures from your notes only when you ask.
         ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [com.alondra1.ios.dev.sync]
         CFBundleURLTypes:
           - CFBundleURLName: com.alondra1.links
-            CFBundleURLSchemes: [alondra1, heygenda, alondra1-dev]
+            CFBundleURLSchemes: [todelora, alondra1, heygenda, alondra1-dev]
         HeyGendaEnvironment: dev
     settings:
       base:

@@ -1,4 +1,4 @@
-# Architecture: Hey Genda Apple clients
+# Architecture: Todelora Apple clients
 
 The iPhone app (this repository) and the Mac app ([heygenda-macos](https://github.com/todelora/heygenda-macos)) share
 one Swift package, `HeyGendaKit`. Only the thin platform shells differ.

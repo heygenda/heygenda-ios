@@ -60,7 +60,7 @@ public struct BuildEnvironment: Sendable {
         let set = { (key: String) in !(env[key] ?? "").isEmpty }
         let demo = env["HEYGENDA_FIXTURES"] == "1" || set("HEYGENDA_SCREENSHOT") || set("HEYGENDA_PROFILE")
         return BuildEnvironment(name: "dev", fixedAPI: fixed,
-                                feedbackURL: URL(string: "https://github.com/todelora/heygenda-www/issues/new/choose"), platform: platform, demo: demo,
+                                feedbackURL: URL(string: "https://github.com/todelora/www/issues/new/choose"), platform: platform, demo: demo,
                                 storeBilling: env["HEYGENDA_STORE_BILLING"] == "sandbox")
     }
 }
@@ -399,7 +399,7 @@ public final class AppModel {
     /// Features offers to turn Notes off.
     public var notesProblem: String? {
         guard notesOn, let missing = NotesEditorFiles.problem(in: notesEditorDirectory) else { return nil }
-        return "Notes could not start: \(missing) Reinstall Hey Genda to repair it, or turn Notes off in Settings → Features. To-do works as usual."
+        return "Notes could not start: \(missing) Reinstall Todelora to repair it, or turn Notes off in Settings → Features. To-do works as usual."
     }
 
     /// The first-run setup's choice (Choose your features). Never called again once chosen.
@@ -446,7 +446,7 @@ public final class AppModel {
         if api.baseURLs.isEmpty {
             api.baseURLs = await EndpointResolver(cacheURL: partitions.root.appendingPathComponent("discovery-cache.json")).resolve()
         }
-        if api.baseURLs.isEmpty { throw APIError.network("The Hey Genda cloud can't be reached. Check the connection and try again.") }
+        if api.baseURLs.isEmpty { throw APIError.network("The Todelora cloud can't be reached. Check the connection and try again.") }
     }
 
     public func scheduleSync(delay: TimeInterval = 1.5) {
@@ -621,9 +621,9 @@ public final class AppModel {
 
     var deviceName: String {
         #if os(macOS)
-        return "Hey Genda for Mac"
+        return "Todelora for Mac"
         #else
-        return "Hey Genda for iPhone"
+        return "Todelora for iPhone"
         #endif
     }
 
@@ -633,7 +633,7 @@ public final class AppModel {
         let info = Bundle.main.infoDictionary ?? [:]
         let c = workspace.store.counts()
         return """
-        Hey Genda \(info["CFBundleShortVersionString"] as? String ?? "dev") (\(info["CFBundleVersion"] as? String ?? "0")) · \(environment.platform) · environment \(environment.name)
+        Todelora \(info["CFBundleShortVersionString"] as? String ?? "dev") (\(info["CFBundleVersion"] as? String ?? "0")) · \(environment.platform) · environment \(environment.name)
         OS \(ProcessInfo.processInfo.operatingSystemVersionString)
         Cloud: \(api.signedIn ? "signed in" : "not signed in"), sync \(syncStatus.state.rawValue), \(outboxCount) waiting, \(syncIssues.count) issues
         Items: \(c[.task] ?? 0) tasks, \(c[.list] ?? 0) lists, \(c[.note] ?? 0) notes, \(c[.event] ?? 0) events, \(c[.tag] ?? 0) tags

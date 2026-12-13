@@ -135,7 +135,7 @@ public struct PlanForMeView: View {
                         }
                         Picker("Detail", selection: $detail) { Text("Quick").tag("quick"); Text("Balanced").tag("balanced"); Text("Detailed").tag("detailed") }
                     } footer: {
-                        Text("Your topic is sent to the Hey Genda cloud to generate a preview. Nothing is saved until you add the tasks.")
+                        Text("Your topic is sent to the Todelora cloud to generate a preview. Nothing is saved until you add the tasks.")
                     }
                     Section {
                         Button {

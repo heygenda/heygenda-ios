@@ -11,7 +11,7 @@ struct StoreBillingTests {
          "space_type": .string(space), "entitlements": .array(rights.map(JSONValue.string))]
     }
 
-    func report(_ id: String = "2000000000000001", product: String = "com.heygenda.subscription.personal.year", token: UUID?) -> StoreTransactionReport {
+    func report(_ id: String = "2000000000000001", product: String = "com.todelora.subscription.personal.year", token: UUID?) -> StoreTransactionReport {
         StoreTransactionReport(transactionId: id, originalTransactionId: "2000000000000001", productId: product,
                                appAccountToken: token, environment: "Sandbox", signedTransaction: "eyJhbGciOiJFUzI1NiJ9.e30.sig")
     }
@@ -20,18 +20,18 @@ struct StoreBillingTests {
 
     @Test func theFourD026ProductsRoundTripAndNothingElseParses() {
         #expect(StoreProduct.all.map(\.id) == [
-            "com.heygenda.subscription.personal.year", "com.heygenda.subscription.personal.month",
-            "com.heygenda.subscription.family.year", "com.heygenda.subscription.family.month",
+            "com.todelora.subscription.personal.year", "com.todelora.subscription.personal.month",
+            "com.todelora.subscription.family.year", "com.todelora.subscription.family.month",
         ])
         for p in StoreProduct.all { #expect(StoreProduct(id: p.id) == p) }
-        for bad in ["com.heygenda.subscription.enterprise.year", "com.heygenda.subscription.personal.week",
-                    "com.heygenda.subscription.personal", "com.heygenda.subscription.personal.year.x", "personal.year", ""] {
+        for bad in ["com.todelora.subscription.enterprise.year", "com.todelora.subscription.personal.week",
+                    "com.todelora.subscription.personal", "com.todelora.subscription.personal.year.x", "personal.year", ""] {
             #expect(StoreProduct(id: bad) == nil, "\(bad)")
         }
     }
 
     @Test func eachPlanHasOneSubscriptionGroupSoOneAppleIDCannotPayTwiceForIt() {
-        #expect(Set(StoreProduct.all.map(\.group)) == ["heygenda.personal", "heygenda.family"])
+        #expect(Set(StoreProduct.all.map(\.group)) == ["todelora.personal", "todelora.family"])
         #expect(StoreProduct(plan: .personal, cadence: .year).group == StoreProduct(plan: .personal, cadence: .month).group)
     }
 

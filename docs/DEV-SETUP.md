@@ -8,7 +8,7 @@ git clone git@github.com:todelora/heygenda-ios.git && cd heygenda-ios
 xcodegen generate && open HeyGenda.xcodeproj
 ```
 
-Run the **Hey Genda** scheme on a simulator. Bundle id `com.alondra1.ios.dev` (DEV). Signing: set your own team in Xcode
+Run the **Todelora** scheme on a simulator. Bundle id `com.alondra1.ios.dev` (DEV). Signing: set your own team in Xcode
 for a device build; no team or provisioning profile is committed, and none was available for this delivery.
 
 Launch environment (scheme → Run → Environment, used by the UI tests): `HEYGENDA_FIXTURES=1` (synthetic data, fixed

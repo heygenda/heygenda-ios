@@ -33,9 +33,9 @@ public struct StoreProduct: Hashable, Sendable {
 
     public init(plan: StorePlan, cadence: StoreCadence) { self.plan = plan; self.cadence = cadence }
 
-    public static let prefix = "com.heygenda.subscription."
+    public static let prefix = "com.todelora.subscription."
 
-    /// "com.heygenda.subscription.personal.year".
+    /// "com.todelora.subscription.personal.year".
     public var id: String { StoreProduct.prefix + plan.rawValue + "." + cadence.rawValue }
 
     public init?(id: String) {
@@ -50,7 +50,7 @@ public struct StoreProduct: Hashable, Sendable {
 
     /// The subscription group: switching cadence inside a plan is an upgrade or downgrade the store handles; a second
     /// group would let one Apple ID pay twice, so each plan has exactly one.
-    public var group: String { "heygenda." + plan.rawValue }
+    public var group: String { "todelora." + plan.rawValue }
 }
 
 /// One way to subscribe, as the plans screen shows it.
@@ -112,18 +112,18 @@ public enum StorePurchaseEligibility: Equatable, Sendable {
         case .notOffered: return nil
         case .signInFirst: return "Sign in to subscribe. Your plan belongs to your account and works on every device."
         case .ownerOnly: return "Only the owner of this space can change its plan."
-        case .noStorePlan: return "This space's plan is arranged with Hey Genda, not in the App Store."
+        case .noStorePlan: return "This space's plan is arranged with Todelora, not in the App Store."
         case .alreadySubscribed: return "This space already has a plan. Manage it where you subscribed."
         case .available: return nil
         }
     }
 }
 
-/// The App Store's `appAccountToken`: a UUID that binds a purchase to a Hey Genda account. It is derived from the
+/// The App Store's `appAccountToken`: a UUID that binds a purchase to a Todelora account. It is derived from the
 /// account id (UUID version 5, RFC 9562), so a restore on another device yields the same token and the server can refuse a
 /// transaction whose token belongs to someone else. It reveals nothing about the account without the account id.
 public enum StoreAccountToken {
-    /// Fixed namespace for Hey Genda account tokens (random, never changes).
+    /// Fixed namespace for Todelora account tokens (random, never changes).
     static let namespace: [UInt8] = [0x6b, 0x0f, 0x3e, 0x52, 0x8a, 0x41, 0x4c, 0x2d, 0x9e, 0x57, 0x13, 0xc4, 0xa0, 0x8d, 0x2b, 0x71]
 
     public static func make(accountId: String) -> UUID {
@@ -191,7 +191,7 @@ public enum StoreTransactionAction: Equatable, Sendable {
     case submit
     /// Already settled in this run (StoreKit delivers the same one more than once): do nothing.
     case ignoreDuplicate
-    /// Bound to another Hey Genda account (a shared Apple ID, or someone else signed in here): never apply it to this
+    /// Bound to another Todelora account (a shared Apple ID, or someone else signed in here): never apply it to this
     /// account, leave it for the account that bought it.
     case belongsToAnotherAccount
     /// Not one of ours.
@@ -234,7 +234,7 @@ public enum StorePurchaseMessage {
         case .applied: return "Your plan is active on this account."
         case .pending: return "The App Store is waiting for approval. Your plan starts when it is approved."
         case .rejected: return "This purchase can't be used for this account. You have not been given a plan; contact support if you were charged."
-        case .notReady: return "Your purchase is saved with the App Store. Hey Genda will apply it when it can reach the server."
+        case .notReady: return "Your purchase is saved with the App Store. Todelora will apply it when it can reach the server."
         }
     }
 

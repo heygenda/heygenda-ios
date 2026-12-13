@@ -134,7 +134,7 @@ public struct ContactsView: View {
             if !authorized {
                 VStack(spacing: Space.l) {
                     EmptyState(symbol: "person.crop.circle", title: "Contacts on this device",
-                               message: "Hey Genda can show and edit the contacts on this device. They stay in Contacts; nothing is uploaded.")
+                               message: "Todelora can show and edit the contacts on this device. They stay in Contacts; nothing is uploaded.")
                     Button("Allow access to Contacts") { Task { authorized = await source.requestAccess(); reload() } }.buttonStyle(.borderedProminent).tint(p.brand)
                     Text("Microsoft 365 and Google contacts are available in the Windows app.").font(.caption).foregroundStyle(p.muted)
                 }
@@ -293,7 +293,7 @@ public struct MailUnavailableView: View {
     public var body: some View {
         VStack(spacing: Space.l) {
             EmptyState(symbol: "envelope", title: "Mail isn't available on this device yet",
-                       message: "Mail, mail rules and blocked senders work in the Hey Genda app for Windows. Your tasks, notes, calendar and tags sync here.")
+                       message: "Mail, mail rules and blocked senders work in the Todelora app for Windows. Your tasks, notes, calendar and tags sync here.")
             Text("Mail tags from Windows are counted under Settings → Tags.").font(.caption).foregroundStyle(p.muted)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

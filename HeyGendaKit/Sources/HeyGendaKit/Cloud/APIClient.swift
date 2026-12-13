@@ -15,7 +15,7 @@ public struct APIError: Error, LocalizedError, Sendable {
 
     /// The account's space list came back incomplete (AL1-SPEC-0022 §13) and no space is known here yet: try later.
     public static let spacesIncomplete = APIError(status: 503, code: "SPACES_PARTIAL",
-                                                  message: "Some of your spaces can't be reached right now. Hey Genda will try again; nothing was changed.", body: nil)
+                                                  message: "Some of your spaces can't be reached right now. Todelora will try again; nothing was changed.", body: nil)
     public var isSpacesIncomplete: Bool { code == "SPACES_PARTIAL" }
 }
 
