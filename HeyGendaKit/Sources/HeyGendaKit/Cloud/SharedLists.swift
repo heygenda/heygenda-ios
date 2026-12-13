@@ -299,7 +299,7 @@ public enum SharedListRules {
 
     // MARK: Invitation links (§3.3)
 
-    /// The custom schemes that may carry an invitation: this app's own (todelora), the earlier ones (heygenda, alondra1) and
+    /// The custom schemes that may carry an invitation: this app's own first, then the earlier ones and
     /// the Dev web page's.
     public static let linkSchemes: Set<String> = ["todelora", "heygenda", "alondra1", "alondra1-dev"]
     /// The Web app hosts whose join page (`/shared/join#<code>`) may be opened by the app.
