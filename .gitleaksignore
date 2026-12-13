@@ -1,0 +1,3 @@
+# Reviewed false positives in history (no credentials): API host names in tests.
+# Format: commit:file:rule:line. New findings still fail the scan.
+27163d3d0bf019377c916a35be83dfdec5e40782:HeyGendaKit/Tests/HeyGendaKitTests/DiscoveryHostTests.swift:generic-api-key:9
