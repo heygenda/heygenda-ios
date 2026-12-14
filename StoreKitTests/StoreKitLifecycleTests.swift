@@ -186,16 +186,19 @@ final class StoreKitLifecycleTests: XCTestCase {
         // there, the app settles it from Transaction.unfinished at its next launch. Either way it reaches the server.
         var submitted = await settle(within: 10) { await store.verifier.received.count == 1 }
         var by = store
+        var diagnosis = ""
         if !submitted {
-            let updates = await seen.ids
-            let unfinished = await unfinishedIds()
-            print("NOTE Ask to Buy approval not submitted by the running app within 10 s; Transaction.updates delivered \(updates); unfinished \(unfinished); session \(session.allTransactions().map { "\($0.identifier) pending=\($0.pendingAskToBuyConfirmation)" })")
+            let updates1 = await seen.ids, unfinished1 = await allUnfinished()
+            diagnosis = "running app got nothing in 10 s; updates \(updates1); unfinished \(unfinished1); "
             by = billing(FakeVerifier(.applied), store.account)
             by.billing.start()
             submitted = await settle(within: 20) { await by.verifier.received.count == 1 }
+            let sessionState = session.allTransactions().map { "\($0.identifier) \($0.productIdentifier) pending=\($0.pendingAskToBuyConfirmation) state=\($0.state.rawValue)" }
+            let updates2 = await seen.ids, unfinished2 = await allUnfinished()
+            diagnosis += "next launch submitted=\(submitted); updates \(updates2); unfinished \(unfinished2); session \(sessionState); message \(store.billing.message ?? "-")"
         }
         seen.stop()
-        XCTAssertTrue(submitted, "the approved purchase reaches the server")
+        XCTAssertTrue(submitted, "the approved purchase reaches the server. " + diagnosis)
         let sent = await by.verifier.received
         let report = try XCTUnwrap(sent.first?.report)
         XCTAssertEqual(report.appAccountToken, StoreAccountToken.make(accountId: store.account.id))
@@ -307,6 +310,18 @@ func unfinishedIds() async -> Set<String> {
     return ids
 }
 
+/// Every unfinished transaction, verified or not, with its account token (diagnostics).
+func allUnfinished() async -> [String] {
+    var out: [String] = []
+    for await r in Transaction.unfinished {
+        switch r {
+        case .verified(let t): out.append("\(t.id) token=\(t.appAccountToken?.uuidString.prefix(8) ?? "nil") revoked=\(t.revocationDate != nil)")
+        case .unverified(let t, let e): out.append("UNVERIFIED \(t.id) \(e)")
+        }
+    }
+    return out
+}
+
 func currentEntitlementIds() async -> Set<String> {
     var ids: Set<String> = []
     for await result in Transaction.currentEntitlements { if case .verified(let tx) = result { ids.insert(String(tx.id)) } }
@@ -370,7 +385,14 @@ final class UpdatesProbe: @unchecked Sendable {
 
     init() {
         let box = self.box
-        task = Task { for await r in Transaction.updates { await box.add("\((try? r.payloadValue.id).map(String.init) ?? "unverified")") } }
+        task = Task {
+            for await r in Transaction.updates {
+                switch r {
+                case .verified(let t): await box.add("\(t.id) token=\(t.appAccountToken?.uuidString.prefix(8) ?? "nil")")
+                case .unverified(let t, let e): await box.add("UNVERIFIED \(t.id) \(e)")
+                }
+            }
+        }
     }
 
     var ids: [String] { get async { await box.ids } }
