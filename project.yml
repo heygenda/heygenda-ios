@@ -67,14 +67,39 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.alondra1.ios.dev.uitests
         TEST_TARGET_NAME: HeyGenda
         GENERATE_INFOPLIST_FILE: YES
+  # StoreKit lifecycle tests (AL1-SPEC-0002, D-036): hosted unit tests driving the real AppStoreBilling with
+  # StoreKitTest and the local configuration StoreKitTests/Todelora.storekit. The configuration is a resource of this
+  # test bundle only; it never ships in the app and nothing reaches App Store Connect.
+  HeyGendaStoreKitTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: StoreKitTests
+        excludes: ["*.storekit"]
+      - path: StoreKitTests/Todelora.storekit
+        buildPhase: resources
+    dependencies:
+      - target: HeyGenda
+      - package: HeyGendaKit
+        product: HeyGendaKit
+      - package: HeyGendaKit
+        product: HeyGendaUI
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.alondra1.ios.dev.storekittests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/HeyGenda.app/HeyGenda
+        BUNDLE_LOADER: $(TEST_HOST)
 schemes:
   HeyGenda:
     build:
       targets:
         HeyGenda: all
         HeyGendaUITests: [test]
+        HeyGendaStoreKitTests: [test]
     test:
       targets:
         - HeyGendaUITests
+        - HeyGendaStoreKitTests
         - package: HeyGendaKit/HeyGendaKitTests
       gatherCoverageData: false

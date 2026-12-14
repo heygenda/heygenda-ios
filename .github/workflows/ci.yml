@@ -74,6 +74,21 @@ jobs:
           xcodebuild build-for-testing -project HeyGenda.xcodeproj -scheme HeyGenda \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO \
             2>&1 | xcbeautify --renderer github-actions
+      - name: StoreKit lifecycle tests (local StoreKit configuration, no App Store Connect)
+        run: |
+          set -o pipefail
+          SIM="$(scripts/ci-simulator.sh)"
+          xcodebuild test-without-building -project HeyGenda.xcodeproj -scheme HeyGenda \
+            -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build/dd \
+            -only-testing:HeyGendaStoreKitTests \
+            -resultBundlePath build/storekit-tests.xcresult 2>&1 | tee build/storekit-tests.log | xcbeautify --renderer github-actions
+      - name: Report why the StoreKit tests failed (annotations, readable without the logs)
+        if: failure()
+        run: |
+          grep -E "error:|Fatal error|crash|failed|XCTAssert|timed out" build/storekit-tests.log | tail -40 \
+            | while IFS= read -r line; do echo "::error title=storekit::${line:0:400}"; done || true
+          xcrun xcresulttool get test-results summary --path build/storekit-tests.xcresult --compact 2>/dev/null \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin); [print("::error title=storekit-failure::"+(f.get("testName","")+": "+f.get("failureText",""))[:400]) for f in d.get("testFailures",[])]; print("::notice title=storekit-summary::"+json.dumps({k:d.get(k) for k in ("result","totalTestCount","passedTests","failedTests","skippedTests")}))' || true
       - name: UI tests (functional)
         run: |
           set -o pipefail
@@ -94,6 +109,7 @@ jobs:
           path: |
             build/HeyGenda-Dev-iOS-Simulator.zip
             build/ui-tests.xcresult
+            build/storekit-tests.xcresult
           if-no-files-found: ignore
 
   ui-gate:
