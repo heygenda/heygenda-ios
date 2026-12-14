@@ -29,9 +29,9 @@ class DesignLint(unittest.TestCase):
         self.assertEqual(lint.source_problems(self.ds), [])
 
     def test_palette_value_off_token_is_refused(self):
-        bad = self.theme.replace("text: Color(hex: 0x2A2940)", "text: Color(hex: 0x2A2941)", 1)
+        bad = self.theme.replace("text: Color(hex: 0x23374B)", "text: Color(hex: 0x23374C)", 1)
         self.assertNotEqual(bad, self.theme)
-        self.assertTrue(any("text is #2A2941" in p for p in lint.palette_problems(self.ds, bad)))
+        self.assertTrue(any("text is #23374C" in p for p in lint.palette_problems(self.ds, bad)))
 
     def test_unmapped_field_and_bare_exception_are_refused(self):
         ds = copy.deepcopy(self.ds)

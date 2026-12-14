@@ -169,14 +169,14 @@ public struct NotesList: View {
                     HStack(spacing: 6) {
                         ForEach(model.tags) { t in
                             Button { tag = tag == t.id ? nil : t.id } label: {
-                                Text("#" + t.name).font(.caption).padding(.horizontal, 10).padding(.vertical, 5)
+                                Text("#" + t.name).font(.app(.caption)).padding(.horizontal, 10).padding(.vertical, 5)
                                     .background(Capsule().fill(tag == t.id ? p.selected : p.raised)).foregroundStyle(tag == t.id ? p.accent : p.text)
                             }.buttonStyle(.plain)
                         }
                     }.padding(.horizontal, compact ? Space.screen : Space.l)
                 }.padding(.bottom, Space.s)
             }
-            if scope == .trash { Text("Notes in Trash are deleted for good after 30 days.").font(.caption).foregroundStyle(p.muted).padding(.bottom, 6) }
+            if scope == .trash { Text("Notes in Trash are deleted for good after 30 days.").font(.app(.caption)).foregroundStyle(p.muted).padding(.bottom, 6) }
             ScrollView {
                 LazyVStack(spacing: Space.s) {
                     if items.isEmpty {
@@ -221,15 +221,15 @@ struct NoteRow: View {
         HStack(alignment: .top, spacing: Space.m) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    if note.pinned { Image(systemName: "pin.fill").font(.caption).foregroundStyle(p.accent).accessibilityLabel("Pinned") }
+                    if note.pinned { Image(systemName: "pin.fill").font(.app(.caption)).foregroundStyle(p.accent).accessibilityLabel("Pinned") }
                     Text(note.displayTitle).appFont(16, .semibold).foregroundStyle(p.text).lineLimit(1)
-                    if note.favorite { Image(systemName: "star.fill").font(.caption).foregroundStyle(p.star).accessibilityLabel("Favorite") }
+                    if note.favorite { Image(systemName: "star.fill").font(.app(.caption)).foregroundStyle(p.star).accessibilityLabel("Favorite") }
                 }
                 let preview = NoteRules.preview(note)
                 if !preview.isEmpty { Text(preview).appFont(14).foregroundStyle(p.muted).lineLimit(2) }
                 HStack(spacing: 6) {
-                    if let m = note.modifiedUtc { Text(relative(m)).font(.caption).foregroundStyle(p.muted) }
-                    ForEach(model.tags(on: "note", note.id).prefix(3)) { t in Text("#" + t.name).font(.caption).foregroundStyle(p.accent) }
+                    if let m = note.modifiedUtc { Text(relative(m)).font(.app(.caption)).foregroundStyle(p.muted) }
+                    ForEach(model.tags(on: "note", note.id).prefix(3)) { t in Text("#" + t.name).font(.app(.caption)).foregroundStyle(p.accent) }
                 }
             }
             Spacer(minLength: 0)
@@ -301,9 +301,9 @@ public struct NoteScreen: View {
                 if let issue = model.syncIssues.first(where: { $0.kind == .note && ($0.objectId == note.id || $0.copyId == note.id) && $0.copyId != nil }) {
                     HStack {
                         Image(systemName: "exclamationmark.triangle").foregroundStyle(p.star)
-                        Text("This note was changed on two devices.").font(.subheadline).foregroundStyle(p.text)
+                        Text("This note was changed on two devices.").font(.app(.subheadline)).foregroundStyle(p.text)
                         Spacer()
-                        Button("Compare") { comparing = issue }.buttonStyle(.borderedProminent).tint(p.brand)
+                        Button("Compare") { comparing = issue }.primaryButton()
                     }
                     .padding(Space.m).background(p.raised)
                 }
@@ -384,7 +384,7 @@ public struct NoteScreen: View {
                 if link.type == "task" { model.route = .task(link.id) } else if link.type == "event" { model.route = .event(link.id) }
             } label: {
                 Label(available ? title : title + " (unavailable)", systemImage: link.type == "task" ? "checklist" : link.type == "event" ? "calendar" : "link")
-                    .font(.caption).foregroundStyle(available ? p.accent : p.muted)
+                    .font(.app(.caption)).foregroundStyle(available ? p.accent : p.muted)
             }
             .buttonStyle(.plain).disabled(!available)
             Button { model.workspace.unlink(noteId: note.id, type: link.type, id: link.id) } label: { Image(systemName: "xmark").appFont(9, .bold) }
@@ -460,7 +460,7 @@ public struct NoteConflictView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Lines only on the other device are marked “−”, lines only here are marked “+”.").font(.caption).foregroundStyle(p.muted).padding(.bottom, Space.s)
+                    Text("Lines only on the other device are marked “−”, lines only here are marked “+”.").font(.app(.caption)).foregroundStyle(p.muted).padding(.bottom, Space.s)
                     ForEach(Array(NoteMerge.diffLines(other: other?.body ?? "", mine: mine?.body ?? "").enumerated()), id: \.offset) { _, line in
                         HStack(alignment: .top, spacing: 6) {
                             Text(line.side == .onlyOther ? "−" : line.side == .onlyMine ? "+" : " ").monospaced().foregroundStyle(p.muted)

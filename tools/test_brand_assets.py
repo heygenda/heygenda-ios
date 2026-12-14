@@ -1,39 +1,48 @@
-"""Brand assets of the app are the generated D-027 assets (AL1-SPEC-0026 BRAND-10, AL1-SPEC-0024 §3).
+"""Brand assets of the app are the derived D-046 Todelora leaves assets (AL1-SPEC-0028 V01/V05; was D-027 bird).
 
-The app icon (the AppIcon asset catalog; iOS applies the mask), the in-app bird and the README logos must be byte-identical to heygenda-strategy
-04-design/brand/generated (MANIFEST.json, built by build_brand_assets.py from the approved bird). Never redraw,
-recolor or substitute them: regenerate in heygenda-strategy and copy, then update the hashes here. Standard library
-only (runs in the ui-gate job and on Windows).
+The app icon (the AppIcon asset catalog; iOS applies the mask), the in-app symbol (HeyGendaKit, mirrored from
+todelora/macos and pinned there) and the README logos must be byte-identical to the output of
+design/brand/derive_todelora_assets.py run on heygenda-strategy 04-design/brand/source/todelora-leaves-light-approved.png
+(sha256 8acc221c…; hashes in design/brand/MANIFEST.json). Never redraw, recolor or substitute them, and never use the
+glow master (marketing only): re-derive, copy, then update the hashes here. Standard library only.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Path in this repository -> generated asset (heygenda-strategy 04-design/brand/generated) and its sha256.
+# Path in this repository -> derived asset (design/brand/MANIFEST.json) and its sha256.
 PINNED = {
-    "App/Assets.xcassets/AppIcon.appiconset/icon-1024.png": ("ios/AppIcon-1024.png", "a9bac8d78d9a2ce34c81d6f6368dc081c587cd5e827b053e4b662b0257136ffd"),
-    "HeyGendaKit/Sources/HeyGendaUI/Resources/Images/heygenda_logo.png": ("symbol/heygenda-symbol-256.png", "a71a3a03685bc055202ca2663451be14be925cc378e61a515d2963665dfba49a"),
-    "docs/images/heygenda-logo-64.png": ("symbol/heygenda-symbol-64.png", "14d30fd051f794d972611c97a791a7e22e6be748bdec9980974d7cf881ea6007"),
-    "docs/images/heygenda-logo-512.png": ("symbol/heygenda-symbol-512.png", "f051ca69e712911af49fde4f3e42035b5f6bcaa7c95584bd8b80f084cee08994"),
-    "docs/images/heygenda-logo-1024.png": ("symbol/heygenda-symbol-1024.png", "b5d842124ee37397dbf0753465222a0a7b76cf1087eacaf4670ae542bf04869e"),
+    "App/Assets.xcassets/AppIcon.appiconset/icon-1024.png": ("ios/AppIcon-1024.png", "8e4b511834ff27d7f6f56bbe9e93e080de3f9305d5fec19e8c766b73fee41f7c"),
+    "HeyGendaKit/Sources/HeyGendaUI/Resources/Images/todelora_symbol.png": ("symbol/todelora-symbol-512.png", "bf36ecac965848a166a74ce843af15cc6efec659067ac599dce82f1e5fce5483"),
+    "docs/images/todelora-symbol-64.png": ("symbol/todelora-symbol-64.png", "90b78529523f68f84ada7a24ec44e6faaa52601ca76e7213b593ac4ab8ef7c10"),
+    "docs/images/todelora-symbol-512.png": ("symbol/todelora-symbol-512.png", "bf36ecac965848a166a74ce843af15cc6efec659067ac599dce82f1e5fce5483"),
+    "docs/images/todelora-symbol-1024.png": ("symbol/todelora-symbol-1024.png", "935b328e7be2e57289c5e3dcaa92473a191f9a77bacda89d8628c19bc2edcec3"),
 }
 
 
 class BrandAssetsTest(unittest.TestCase):
-    def test_assets_are_the_generated_d027_assets(self) -> None:
+    def test_assets_are_the_derived_d046_assets(self) -> None:
         for rel, (source, digest) in PINNED.items():
             with self.subTest(rel):
                 path = ROOT / rel
                 self.assertTrue(path.is_file(), f"{rel} is missing")
-                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), digest, f"{rel} is not generated/{source}")
+                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), digest, f"{rel} is not derived {source}")
+
+    def test_pins_match_the_derivation_manifest(self) -> None:
+        manifest = json.loads((ROOT / "design/brand/MANIFEST.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["master"]["sha256"], "8acc221cb5927383b4a660302f1b17ea10fc68574ba60819c3eed0c45b2f6888")
+        for rel, (source, digest) in PINNED.items():
+            with self.subTest(rel):
+                self.assertEqual(manifest["files"].get(source), digest)
 
     def test_no_other_logo_or_banner_images(self) -> None:
-        # Outdated artwork (the retired pre-D-027 banner) must not come back next to the pinned assets.
+        # Outdated artwork (the retired bird and pre-D-027 banner) must not come back next to the pinned assets.
         images = {p.relative_to(ROOT).as_posix() for p in (ROOT / "docs/images").glob("*.png")}
         self.assertEqual(images, {r for r in PINNED if r.startswith("docs/images/")})
 

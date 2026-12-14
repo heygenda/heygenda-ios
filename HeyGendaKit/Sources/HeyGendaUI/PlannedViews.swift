@@ -206,7 +206,7 @@ public struct PlannedView: View {
                 .toggleStyle(.checkbox)
                 #endif
         }
-        .font(compact ? .subheadline : .callout)
+        .font(.app(compact ? .subheadline : .callout))
     }
 
     func step(_ n: Int) {
@@ -340,7 +340,7 @@ public struct PlannedView: View {
         return LazyVStack(alignment: .leading, spacing: Space.m) {
             ForEach(shown, id: \.self) { d in agendaDay(d, days[d] ?? [], colors, first: d == day) }
             if count > 1 && shown.count == 1 && (days[day] ?? []).isEmpty {
-                Text("Nothing planned in the next two weeks.").font(.footnote).foregroundStyle(p.muted)
+                Text("Nothing planned in the next two weeks.").font(.app(.footnote)).foregroundStyle(p.muted)
             }
         }
     }
@@ -363,7 +363,7 @@ public struct PlannedView: View {
                 .help("New task on " + Format.longDay(d))
                 .accessibilityLabel("New task on " + Format.longDay(d))
             }
-            if entries.isEmpty { Text("Nothing planned.").font(.subheadline).foregroundStyle(p.muted) }
+            if entries.isEmpty { Text("Nothing planned.").font(.app(.subheadline)).foregroundStyle(p.muted) }
             if !allDay.isEmpty { agendaRows(timed.isEmpty ? nil : "All day", allDay, colors) }
             if !timed.isEmpty { agendaRows(allDay.isEmpty ? nil : "Timed", timed, colors) }
             if first {
@@ -394,10 +394,10 @@ public struct PlannedView: View {
                 }
                 label(e, colors[e.task.id], wide: true)
                 if e.task.recurrence != nil && !e.projected {
-                    Image(systemName: "repeat").font(.caption).foregroundStyle(p.muted).accessibilityLabel(Recurrence.describe(e.task.recurrence))
+                    Image(systemName: "repeat").font(.app(.caption)).foregroundStyle(p.muted).accessibilityLabel(Recurrence.describe(e.task.recurrence))
                 }
                 if !e.task.reminders.isEmpty {
-                    Image(systemName: "bell").font(.caption).foregroundStyle(p.muted).accessibilityLabel("Has reminders")
+                    Image(systemName: "bell").font(.app(.caption)).foregroundStyle(p.muted).accessibilityLabel("Has reminders")
                 }
             }
         }
@@ -421,7 +421,7 @@ struct MoveToDateSheet: View {
                     .datePickerStyle(.graphical)
                     .environment(\.timeZone, model.zone)
                 if let time = task.dueTime {
-                    Text("Keeps its time, " + Format.time(time, use24h: model.use24h) + ".").font(.footnote).foregroundStyle(p.muted)
+                    Text("Keeps its time, " + Format.time(time, use24h: model.use24h) + ".").font(.app(.footnote)).foregroundStyle(p.muted)
                 }
             }
             .formStyle(.grouped)

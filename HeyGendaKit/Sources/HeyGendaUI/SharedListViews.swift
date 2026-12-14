@@ -78,7 +78,7 @@ public struct SharedListScreen: View {
                             ProgressView().padding(.top, 60)
                         }
                         Text("This list is kept on this device, so you can read it and tick tasks offline. If you lose access, the copy is removed the next time this device is online; a device that stays offline keeps its copy until then. Signing out removes it.")
-                            .font(.caption).foregroundStyle(p.muted).frame(maxWidth: .infinity, alignment: .leading)
+                            .font(.app(.caption)).foregroundStyle(p.muted).frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.top, Space.l)
                     }
                     .padding(.horizontal, compact ? Space.screen - 4 : Space.l)
@@ -130,7 +130,7 @@ public struct SharedListScreen: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(list.name).appFont(compact ? 28 : 22, .bold).foregroundStyle(p.text)
                         .accessibilityAddTraits(.isHeader).accessibilityIdentifier("shared-list-title")
-                    Text(subtitle(list, copy)).font(.subheadline).foregroundStyle(p.muted)
+                    Text(subtitle(list, copy)).font(.app(.subheadline)).foregroundStyle(p.muted)
                 }
                 Spacer()
                 IconButton("person.2", label: "People and invitations") { showPeople = true }
@@ -162,14 +162,14 @@ public struct SharedListScreen: View {
             if let progress = copy?.progress {
                 HStack(spacing: Space.s) {
                     ProgressView(value: progress.fraction).tint(p.progress).frame(maxWidth: 220)
-                    Text(progress.summary).font(.caption).foregroundStyle(p.muted).monospacedDigit()
+                    Text(progress.summary).font(.app(.caption)).foregroundStyle(p.muted).monospacedDigit()
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Progress: \(progress.summary)")
             }
             if let status = model.shared.statusLine {
                 Label(status, systemImage: model.shared.offline ? "wifi.slash" : "arrow.triangle.2.circlepath")
-                    .font(.caption).foregroundStyle(p.muted)
+                    .font(.app(.caption)).foregroundStyle(p.muted)
                     .accessibilityIdentifier("shared-sync-status")
             }
         }
@@ -189,7 +189,7 @@ public struct SharedListScreen: View {
             Card(padding: Space.m) {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     ForEach(model.shared.notices, id: \.self) { n in
-                        Label(n, systemImage: "exclamationmark.circle").font(.callout).foregroundStyle(p.text)
+                        Label(n, systemImage: "exclamationmark.circle").font(.app(.callout)).foregroundStyle(p.text)
                     }
                     Button("OK") { Task { await model.shared.dismissNotices() } }
                         .buttonStyle(.plain).foregroundStyle(p.accent).fontWeight(.semibold)
@@ -227,9 +227,9 @@ struct SharedTaskRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(task.title).foregroundStyle(done ? p.muted : p.text).strikethrough(done)
                     let meta = details(state)
-                    if !meta.isEmpty { Text(meta).font(.caption).foregroundStyle(p.muted) }
+                    if !meta.isEmpty { Text(meta).font(.app(.caption)).foregroundStyle(p.muted) }
                     if let reason = task.reopenReason, !done {
-                        Label("Corrections requested: \(reason)", systemImage: "arrow.uturn.backward").font(.caption).foregroundStyle(p.star)
+                        Label("Corrections requested: \(reason)", systemImage: "arrow.uturn.backward").font(.app(.caption)).foregroundStyle(p.star)
                     }
                 }
                 Spacer(minLength: 0)
@@ -332,7 +332,7 @@ struct SharedTaskSheet: View {
 
     @ViewBuilder func instructions(_ copy: SharedListCopy, _ task: SharedTask) -> some View {
         Section("Instructions") {
-            Text(task.title).font(.headline).foregroundStyle(p.text).textSelection(.enabled)
+            Text(task.title).font(.app(.headline)).foregroundStyle(p.text).textSelection(.enabled)
             if !task.notes.isEmpty { Text(task.notes).foregroundStyle(p.text).textSelection(.enabled) }
             ForEach(Array(task.steps.enumerated()), id: \.offset) { _, step in
                 Label(step, systemImage: "circle").foregroundStyle(p.text)
@@ -342,16 +342,16 @@ struct SharedTaskSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Recurrence.describe(r)).foregroundStyle(p.text)
                     Text("When this one is done or its date has passed, the next one appears as a separate task; this one keeps its history.")
-                        .font(.caption).foregroundStyle(p.muted)
+                        .font(.app(.caption)).foregroundStyle(p.muted)
                 }
             } else if task.seriesId != nil {
-                Text("An earlier instance of a repeating task.").font(.caption).foregroundStyle(p.muted)
+                Text("An earlier instance of a repeating task.").font(.app(.caption)).foregroundStyle(p.muted)
             }
             if copy.list.mode == .assigned {
                 LabeledContent("Assigned to", value: task.assigneeUserId.map { id in copy.detail.members.first { $0.userId == id }?.label ?? "a former member" } ?? "Not assigned")
             }
-            if task.pending { Text("Waiting to sync").font(.caption).foregroundStyle(p.muted) }
-            Text("Attachments are not part of shared lists.").font(.caption).foregroundStyle(p.muted)
+            if task.pending { Text("Waiting to sync").font(.app(.caption)).foregroundStyle(p.muted) }
+            Text("Attachments are not part of shared lists.").font(.app(.caption)).foregroundStyle(p.muted)
         }
         if SharedListRules.canEdit(copy.list.role), !task.pending {
             Section {
@@ -439,7 +439,7 @@ struct SharedTaskSheet: View {
                 }
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("shared-task-state")
-                if let reason = task.reopenReason { Text("Corrections requested: \(reason)").font(.callout).foregroundStyle(p.star) }
+                if let reason = task.reopenReason { Text("Corrections requested: \(reason)").font(.app(.callout)).foregroundStyle(p.star) }
             }
         }
     }
@@ -509,7 +509,7 @@ struct SharedTaskSheet: View {
         VStack(alignment: .leading, spacing: 2) {
             let when = c.pending ? "Waiting to sync" : (c.createdAt?.formatted(date: .abbreviated, time: .shortened) ?? "")
             Text([c.mine ? "You" : c.author, when, c.kind.label].filter { !$0.isEmpty }.joined(separator: " · "))
-                .font(.caption).foregroundStyle(c.kind == .correction ? p.star : p.muted)
+                .font(.app(.caption)).foregroundStyle(c.kind == .correction ? p.star : p.muted)
             Text(c.body.isEmpty ? "Deleted" : c.body).foregroundStyle(c.body.isEmpty ? p.muted : p.text).textSelection(.enabled)
         }
         .contextMenu {
@@ -571,7 +571,7 @@ struct SharedPeopleSheet: View {
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(i.email).foregroundStyle(p.text)
                                             Text(i.role.label + (i.expiresAt.map { " · until " + $0.formatted(date: .abbreviated, time: .omitted) } ?? ""))
-                                                .font(.caption).foregroundStyle(p.muted)
+                                                .font(.app(.caption)).foregroundStyle(p.muted)
                                         }
                                         Spacer()
                                         Button("Revoke") { Task { await model.shared.revoke(list, i) } }.buttonStyle(.borderless)
@@ -609,7 +609,7 @@ struct SharedPeopleSheet: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(m.isMe ? "You" : m.label).foregroundStyle(p.text)
-                Text(m.role.label + (m.role == .editor && m.canViewProgress ? " · sees everyone's progress" : "")).font(.caption).foregroundStyle(p.muted)
+                Text(m.role.label + (m.role == .editor && m.canViewProgress ? " · sees everyone's progress" : "")).font(.app(.caption)).foregroundStyle(p.muted)
             }
             Spacer()
             if list.role == .owner, !m.isMe, m.role != .owner {
@@ -658,7 +658,7 @@ struct SharedRenameSheet: View {
                     TextField("Name", text: $name).accessibilityIdentifier("shared-rename-name")
                         .onSubmit { if problem == nil, !unchanged { save() } }
                     if let problem {
-                        Text(problem).font(.caption).foregroundStyle(p.danger).accessibilityIdentifier("shared-rename-problem")
+                        Text(problem).font(.app(.caption)).foregroundStyle(p.danger).accessibilityIdentifier("shared-rename-problem")
                     }
                 } footer: {
                     Text(model.shared.offline ? "Renaming needs a connection. You're offline; try again when you're online."
@@ -735,7 +735,7 @@ struct SharedActivitySheet: View {
         for t in copy?.tasks ?? [] where !t.title.isEmpty { titles[t.id] = t.title }
         return VStack(alignment: .leading, spacing: 2) {
             Text(e.sentence(people: people, tasks: titles)).foregroundStyle(p.text)
-            if let at = e.at { Text(when(at)).font(.caption).foregroundStyle(p.muted) }
+            if let at = e.at { Text(when(at)).font(.app(.caption)).foregroundStyle(p.muted) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -781,7 +781,7 @@ struct SharedCreateSheet: View {
                         ForEach(SharedMode.allCases) { m in
                             VStack(alignment: .leading) {
                                 Text(m.label)
-                                Text(m.help).font(.caption).foregroundStyle(p.muted)
+                                Text(m.help).font(.app(.caption)).foregroundStyle(p.muted)
                             }
                             .tag(m)
                         }
@@ -858,11 +858,11 @@ struct SharedInviteContent: View {
                 }
             } else if let preview {
                 Section {
-                    Text("\(preview.listName) · \(preview.mode.label)").font(.headline).foregroundStyle(p.text)
+                    Text("\(preview.listName) · \(preview.mode.label)").font(.app(.headline)).foregroundStyle(p.text)
                     Text("\(preview.invitedBy) invited you as \(preview.role.label.lowercased()) (\(preview.role.help)). They will see your email address; you'll see this list and nothing else of theirs.")
                         .foregroundStyle(p.text)
-                    Text(preview.mode.help).font(.callout).foregroundStyle(p.muted)
-                    if let e = preview.expiresAt { Text("The invitation works until \(e.formatted(date: .abbreviated, time: .shortened)).").font(.caption).foregroundStyle(p.muted) }
+                    Text(preview.mode.help).font(.app(.callout)).foregroundStyle(p.muted)
+                    if let e = preview.expiresAt { Text("The invitation works until \(e.formatted(date: .abbreviated, time: .shortened)).").font(.app(.caption)).foregroundStyle(p.muted) }
                 }
                 Section {
                     Button("Join the list") {

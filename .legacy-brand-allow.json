@@ -97,6 +97,13 @@
       "reason": "Dev link scheme of the Web app's shared-list invitation links (heygenda-web src/ui/SharedLists.tsx)",
       "compatibility": "invitation links sent from the Dev Web app open the Apple apps",
       "removal": "when the Web app sends heygenda:// links on Dev"
+    },
+    {
+      "path": "design/tokens/colors.json",
+      "match": "src/Alondra1\\.App/",
+      "reason": "provenance of the pinned design-system tokens (byte-identical copy of heygenda-strategy design-system/tokens 2.0.0): a historical path in the Windows repository at commit 8ff052a",
+      "compatibility": "the pinned tokens stay byte-identical to the canonical design system",
+      "removal": "when the canonical tokens rewrite their provenance paths"
     }
   ]
 }

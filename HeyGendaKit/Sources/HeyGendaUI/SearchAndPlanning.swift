@@ -30,7 +30,7 @@ public struct SearchView: View {
                                 Image(systemName: symbol(hit.kind)).frame(width: 24).foregroundStyle(p.accent)
                                 VStack(alignment: .leading) {
                                     Text(hit.title).foregroundStyle(p.text).lineLimit(1)
-                                    if !hit.detail.isEmpty { Text(hit.detail).font(.caption).foregroundStyle(p.muted).lineLimit(1) }
+                                    if !hit.detail.isEmpty { Text(hit.detail).font(.app(.caption)).foregroundStyle(p.muted).lineLimit(1) }
                                 }
                                 Spacer()
                             }
@@ -108,7 +108,7 @@ public struct PlanForMeView: View {
                                     if let m = item.estimatedMinutes { Text("\(m) min") }
                                     if !item.subtasks.isEmpty { Text("\(item.subtasks.count) steps") }
                                 }
-                                .font(.caption).foregroundStyle(p.muted)
+                                .font(.app(.caption)).foregroundStyle(p.muted)
                             }
                         }
                     }
@@ -188,12 +188,12 @@ struct MagicGateBanner: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Label(MagicGateText.title(gate), systemImage: "lock").font(.headline).foregroundStyle(p.text)
-            Text(MagicGateText.body(gate)).font(.callout).foregroundStyle(p.muted)
+            Label(MagicGateText.title(gate), systemImage: "lock").font(.app(.headline)).foregroundStyle(p.text)
+            Text(MagicGateText.body(gate)).font(.app(.callout)).foregroundStyle(p.muted)
             HStack(spacing: Space.m) {
                 if gate == .account {
                     Button(MagicGateText.signIn) { chose = true; model.track(.gateClicked(gate, .signIn)); signIn() }
-                        .buttonStyle(.borderedProminent).accessibilityIdentifier("MagicGateSignIn")
+                        .primaryButton().accessibilityIdentifier("MagicGateSignIn")
                 }
                 Button(MagicGateText.viewPlans) { chose = true; model.track(.gateClicked(gate, .viewPlans)); viewPlans() }
                     .buttonStyle(.bordered).accessibilityIdentifier("MagicGateViewPlans")
@@ -256,11 +256,11 @@ struct PlansSection: View {
         VStack(alignment: .leading, spacing: 2) {
             if future {
                 LabeledContent(plan.name, value: PlanCatalog.notAvailableYet)
-                Text(PlanCatalog.plannedPrice(plan.priceText())).font(.caption).foregroundStyle(p.muted)
+                Text(PlanCatalog.plannedPrice(plan.priceText())).font(.app(.caption)).foregroundStyle(p.muted)
             } else {
                 LabeledContent(plan.name, value: plan.priceText())
             }
-            if !plan.description.isEmpty { Text(plan.description).font(.caption).foregroundStyle(p.muted) }
+            if !plan.description.isEmpty { Text(plan.description).font(.app(.caption)).foregroundStyle(p.muted) }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("Plan-\(plan.code)")
@@ -291,7 +291,7 @@ struct StoreSubscribeSection: View {
             }
             Button("Restore purchases") { Task { await store.restore() } }.disabled(store.busy)
             Button("Manage subscription in the App Store") { openURL(AppStoreBilling.manageURL) }
-            if let message = store.message { Text(message).font(.caption).foregroundStyle(p.muted).accessibilityIdentifier("StoreMessage") }
+            if let message = store.message { Text(message).font(.app(.caption)).foregroundStyle(p.muted).accessibilityIdentifier("StoreMessage") }
         } header: { Text("Subscribe") } footer: {
             Text("Billed by the App Store to your Apple ID. Renews until you cancel in the App Store; cancel at least 24 hours before the period ends.")
         }
@@ -306,7 +306,7 @@ struct QuotaRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 ProgressView(value: Double(min(used, limit)), total: Double(max(limit, 1))).tint(p.progress)
                 Text("\(used) of \(limit) plans used" + (quota.resetsAt.map { " · resets \($0.formatted(date: .abbreviated, time: .omitted))" } ?? ""))
-                    .font(.caption).foregroundStyle(p.muted)
+                    .font(.app(.caption)).foregroundStyle(p.muted)
             }
         } else {
             Text("Limit not available").foregroundStyle(p.muted) // never "Unlimited" (openapi Entitlements)

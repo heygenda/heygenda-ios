@@ -1,5 +1,5 @@
 {
-  "$comment": "How HeyGendaKit's Palette fields (HeyGendaKit/Sources/HeyGendaUI/Theme.swift) map to the pinned design system (design/tokens, AL1-SPEC-0014 §6). tools/design_lint.py checks the four palettes (desktop and phone, light and dark), the tag palette and the contrast of the pairs drawn on each other, and refuses color literals elsewhere in the Swift sources unless sourceExceptions lists them with a reason. A string is the same token in both themes; 'name.light' takes one theme's value; an {value, reason} object is an exception; {light, dark} picks per theme. todelora/ios mirrors HeyGendaKit and this file.",
+  "$comment": "How HeyGendaKit's Palette fields (HeyGendaKit/Sources/HeyGendaUI/Theme.swift) map to the pinned design system (design/tokens 2.0.0, D-046 Todelora blue identity; AL1-SPEC-0014 §6). tools/design_lint.py checks the four palettes (desktop and phone, light and dark), the tag palette and the contrast of the pairs drawn on each other, and refuses color literals elsewhere in the Swift sources unless sourceExceptions lists them with a reason. A string is the same token in both themes; 'name.light' takes one theme's value; an {value, reason} object is an exception; {light, dark} picks per theme. todelora/ios mirrors HeyGendaKit and this file.",
   "palettes": {
     "desktop": {
       "chrome": "page",
@@ -16,7 +16,7 @@
       "danger": "danger",
       "overdue": "danger",
       "event": {
-        "light": {"value": "#3657D6", "reason": "Calendar event marker and bar (light); no event color in design system 1.0.0 (candidate, as Windows and Android)."},
+        "light": {"value": "#3657D6", "reason": "Calendar event marker and bar (light); no event color in design system 2.0.0 (candidate, as Windows and Android)."},
         "dark": {"value": "#6E8BFF", "reason": "Calendar event marker and bar (dark); candidate, as Windows and Android."}
       },
       "task": {
@@ -27,7 +27,10 @@
         "light": {"value": "#3F55D6", "reason": "Small progress ring accent (light); candidate (as Android)."},
         "dark": {"value": "#7589FF", "reason": "Small progress ring accent (dark); candidate (as Android)."}
       },
-      "onAccent": {"light": "on-brand", "dark": "page"},
+      "onAccent": "on-brand",
+      "onBrand": "on-brand",
+      "brandHover": "brand-hover",
+      "wordmarkAccent": "wordmark-accent",
       "inverse": {"light": "text", "dark": "text"},
       "onInverse": {"light": "surface", "dark": "page"},
       "inverseLink": {"light": "link.dark", "dark": "link.light"}
@@ -45,7 +48,7 @@
   ],
   "contrast": {
     "$comment": "Palette fields drawn on each other, checked in every palette: text pairs need 4.5:1, nonText pairs 3:1.",
-    "text": [["text", "panel"], ["text", "chrome"], ["text", "raised"], ["text", "selected"], ["text", "hover"], ["muted", "panel"], ["muted", "chrome"], ["muted", "raised"], ["accent", "panel"], ["accent", "chrome"], ["accent", "selected"], ["accent", "hover"], ["danger", "panel"], ["overdue", "panel"], ["onAccent", "accent"], ["onInverse", "inverse"], ["inverseLink", "inverse"]],
-    "nonText": [["star", "panel"], ["brand", "panel"], ["event", "panel"], ["task", "panel"], ["progress", "panel"]]
+    "text": [["text", "panel"], ["text", "chrome"], ["text", "raised"], ["text", "selected"], ["text", "hover"], ["muted", "panel"], ["muted", "chrome"], ["muted", "raised"], ["accent", "panel"], ["accent", "chrome"], ["accent", "selected"], ["accent", "hover"], ["danger", "panel"], ["overdue", "panel"], ["onAccent", "accent"], ["onInverse", "inverse"], ["inverseLink", "inverse"], ["muted", "selected"], ["muted", "hover"], ["onBrand", "brand"], ["onBrand", "brandHover"], ["wordmarkAccent", "chrome"], ["wordmarkAccent", "panel"]],
+    "nonText": [["star", "panel"], ["brand", "panel"], ["event", "panel"], ["task", "panel"], ["progress", "panel"], ["brand", "chrome"], ["brand", "selected"]]
   }
 }

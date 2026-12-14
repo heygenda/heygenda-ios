@@ -127,8 +127,9 @@ struct PhoneRoot: View {
                 ForEach(modules) { m in Button { module = m } label: { Label(m.rawValue, systemImage: m.symbol) } }
             } label: {
                 HStack(spacing: 6) {
-                    // Compact toolbar: the two-tone wordmark only (D-029); the bird is the app icon and the welcome.
-                    Wordmark(size: 17)
+                    // Compact toolbar: the lowercase two-tone wordmark only (D-046), 22 pt scaling with Dynamic Type;
+                    // the leaves are the app icon, the welcome and About.
+                    Wordmark()
                     Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
                 }
             }
@@ -235,7 +236,7 @@ struct NotesTab: View {
             .safeAreaInset(edge: .top) {
                 HStack {
                     Button { showScopes = true } label: {
-                        Label(model.scopeTitle(scope), systemImage: "folder").font(.subheadline.weight(.medium))
+                        Label(model.scopeTitle(scope), systemImage: "folder").font(.app(.subheadline, weight: .medium))
                     }
                     .accessibilityIdentifier("notes-scope")
                     Spacer()

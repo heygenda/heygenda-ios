@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreText
 #if canImport(UIKit)
 import UIKit
 public typealias PlatformImage = UIImage
@@ -12,6 +13,13 @@ public extension Color {
         self.init(.sRGB, red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255, opacity: alpha)
     }
 
+    /// "#RRGGBB" of this color in sRGB, for CSS (the notes editor's theme variables).
+    var hexRGB: String {
+        let c = resolve(in: EnvironmentValues())
+        func byte(_ v: Float) -> Int { Int((Double(min(max(v, 0), 1)) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", byte(c.red), byte(c.green), byte(c.blue))
+    }
+
     init?(hexString: String) {
         let s = hexString.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
         guard s.count == 6, let v = UInt32(s, radix: 16) else { return nil }
@@ -19,7 +27,8 @@ public extension Color {
     }
 }
 
-/// Brand and theme tokens of design system 1.0.0 (heygenda-strategy design-system/tokens, pinned in design/tokens).
+/// Brand and theme tokens of design system 2.0.0 (D-046 Todelora blue identity; heygenda-strategy design-system/tokens,
+/// pinned in design/tokens).
 /// design/token-map.json says which token each field is; tools/design_lint.py checks the values, the tag palette and
 /// the contrast of the pairs drawn on each other, and refuses color literals elsewhere. The desktop palette follows
 /// Windows and the phone palette follows Android; both apps now use the same design-system tokens.
@@ -32,6 +41,9 @@ public struct Palette: Sendable {
     public let muted: Color
     public let accent: Color      // accent text and selected icons
     public let brand: Color       // primary buttons and focus
+    public let brandHover: Color  // primary button pressed or hovered
+    public let onBrand: Color     // text and icons on a brand fill (dark ink in the dark theme, D-046)
+    public let wordmarkAccent: Color // "lora" of the wordmark, on page and header surfaces only
     public let selected: Color    // selection and active navigation
     public let hover: Color
     public let star: Color
@@ -47,32 +59,43 @@ public struct Palette: Sendable {
     public let isDark: Bool
 
     public static let phoneDark = Palette(
-        chrome: Color(hex: 0x16151F), panel: Color(hex: 0x1E1D2A), raised: Color(hex: 0x252434), line: Color(hex: 0x33324A),
-        text: Color(hex: 0xECEBF5), muted: Color(hex: 0xA4A3BE), accent: Color(hex: 0xBEBFF2), brand: Color(hex: 0x6C6DB0),
-        selected: Color(hex: 0x302F54), hover: Color(hex: 0x2A293B), star: Color(hex: 0xF2C14E), danger: Color(hex: 0xFF7A7A),
+        chrome: Color(hex: 0x141D28), panel: Color(hex: 0x1B2938), raised: Color(hex: 0x223346), line: Color(hex: 0x40576B),
+        text: Color(hex: 0xE8EFF5), muted: Color(hex: 0xAEC0D0), accent: Color(hex: 0xA4C7E4), brand: Color(hex: 0x69A9EE),
+        brandHover: Color(hex: 0x85BCF5), onBrand: Color(hex: 0x142536), wordmarkAccent: Color(hex: 0x69A9EE),
+        selected: Color(hex: 0x304B63), hover: Color(hex: 0x293E52), star: Color(hex: 0xF2C14E), danger: Color(hex: 0xFF7A7A),
         overdue: Color(hex: 0xFF7A7A), event: Color(hex: 0x6E8BFF), task: Color(hex: 0x5FD08A), progress: Color(hex: 0x7589FF),
-        onAccent: Color(hex: 0x16151F), inverse: Color(hex: 0xECEBF5), onInverse: Color(hex: 0x16151F), inverseLink: Color(hex: 0x55569E), isDark: true)
+        onAccent: Color(hex: 0x142536), inverse: Color(hex: 0xE8EFF5), onInverse: Color(hex: 0x141D28), inverseLink: Color(hex: 0x2468B5), isDark: true)
 
     public static let phoneLight = Palette(
-        chrome: Color(hex: 0xF6F4FA), panel: Color(hex: 0xFFFFFF), raised: Color(hex: 0xFAF9FD), line: Color(hex: 0xE2DFEE),
-        text: Color(hex: 0x2A2940), muted: Color(hex: 0x5F5E7A), accent: Color(hex: 0x55569E), brand: Color(hex: 0x6C6DB0),
-        selected: Color(hex: 0xE7E5F6), hover: Color(hex: 0xF0EEF8), star: Color(hex: 0xB26A00), danger: Color(hex: 0xC42B1C),
+        chrome: Color(hex: 0xF5F8FB), panel: Color(hex: 0xFFFFFF), raised: Color(hex: 0xEDF3F7), line: Color(hex: 0xCCD9E4),
+        text: Color(hex: 0x23374B), muted: Color(hex: 0x52687B), accent: Color(hex: 0x2468B5), brand: Color(hex: 0x2468B5),
+        brandHover: Color(hex: 0x1C5596), onBrand: Color(hex: 0xFFFFFF), wordmarkAccent: Color(hex: 0x2468B5),
+        selected: Color(hex: 0xDCE9F3), hover: Color(hex: 0xE7EFF5), star: Color(hex: 0xB26A00), danger: Color(hex: 0xC42B1C),
         overdue: Color(hex: 0xC42B1C), event: Color(hex: 0x3657D6), task: Color(hex: 0x16803C), progress: Color(hex: 0x3F55D6),
-        onAccent: Color(hex: 0xFFFFFF), inverse: Color(hex: 0x2A2940), onInverse: Color(hex: 0xFFFFFF), inverseLink: Color(hex: 0xBEBFF2), isDark: false)
+        onAccent: Color(hex: 0xFFFFFF), inverse: Color(hex: 0x23374B), onInverse: Color(hex: 0xFFFFFF), inverseLink: Color(hex: 0xA4C7E4), isDark: false)
 
     public static let desktopDark = Palette(
-        chrome: Color(hex: 0x16151F), panel: Color(hex: 0x1E1D2A), raised: Color(hex: 0x252434), line: Color(hex: 0x33324A),
-        text: Color(hex: 0xECEBF5), muted: Color(hex: 0xA4A3BE), accent: Color(hex: 0xBEBFF2), brand: Color(hex: 0x6C6DB0),
-        selected: Color(hex: 0x302F54), hover: Color(hex: 0x2A293B), star: Color(hex: 0xF2C14E), danger: Color(hex: 0xFF7A7A),
+        chrome: Color(hex: 0x141D28), panel: Color(hex: 0x1B2938), raised: Color(hex: 0x223346), line: Color(hex: 0x40576B),
+        text: Color(hex: 0xE8EFF5), muted: Color(hex: 0xAEC0D0), accent: Color(hex: 0xA4C7E4), brand: Color(hex: 0x69A9EE),
+        brandHover: Color(hex: 0x85BCF5), onBrand: Color(hex: 0x142536), wordmarkAccent: Color(hex: 0x69A9EE),
+        selected: Color(hex: 0x304B63), hover: Color(hex: 0x293E52), star: Color(hex: 0xF2C14E), danger: Color(hex: 0xFF7A7A),
         overdue: Color(hex: 0xFF7A7A), event: Color(hex: 0x6E8BFF), task: Color(hex: 0x5FD08A), progress: Color(hex: 0x7589FF),
-        onAccent: Color(hex: 0x16151F), inverse: Color(hex: 0xECEBF5), onInverse: Color(hex: 0x16151F), inverseLink: Color(hex: 0x55569E), isDark: true)
+        onAccent: Color(hex: 0x142536), inverse: Color(hex: 0xE8EFF5), onInverse: Color(hex: 0x141D28), inverseLink: Color(hex: 0x2468B5), isDark: true)
 
     public static let desktopLight = Palette(
-        chrome: Color(hex: 0xF6F4FA), panel: Color(hex: 0xFFFFFF), raised: Color(hex: 0xFAF9FD), line: Color(hex: 0xE2DFEE),
-        text: Color(hex: 0x2A2940), muted: Color(hex: 0x5F5E7A), accent: Color(hex: 0x55569E), brand: Color(hex: 0x6C6DB0),
-        selected: Color(hex: 0xE7E5F6), hover: Color(hex: 0xF0EEF8), star: Color(hex: 0xB26A00), danger: Color(hex: 0xC42B1C),
+        chrome: Color(hex: 0xF5F8FB), panel: Color(hex: 0xFFFFFF), raised: Color(hex: 0xEDF3F7), line: Color(hex: 0xCCD9E4),
+        text: Color(hex: 0x23374B), muted: Color(hex: 0x52687B), accent: Color(hex: 0x2468B5), brand: Color(hex: 0x2468B5),
+        brandHover: Color(hex: 0x1C5596), onBrand: Color(hex: 0xFFFFFF), wordmarkAccent: Color(hex: 0x2468B5),
+        selected: Color(hex: 0xDCE9F3), hover: Color(hex: 0xE7EFF5), star: Color(hex: 0xB26A00), danger: Color(hex: 0xC42B1C),
         overdue: Color(hex: 0xC42B1C), event: Color(hex: 0x3657D6), task: Color(hex: 0x16803C), progress: Color(hex: 0x3F55D6),
-        onAccent: Color(hex: 0xFFFFFF), inverse: Color(hex: 0x2A2940), onInverse: Color(hex: 0xFFFFFF), inverseLink: Color(hex: 0xBEBFF2), isDark: false)
+        onAccent: Color(hex: 0xFFFFFF), inverse: Color(hex: 0x23374B), onInverse: Color(hex: 0xFFFFFF), inverseLink: Color(hex: 0xA4C7E4), isDark: false)
+
+    /// The notes editor's CSS variables (editor.css --a1-*), so the web editor follows the same tokens as the app.
+    public var editorVars: [String: String] {
+        ["--a1-bg": panel.hexRGB, "--a1-subtle": raised.hexRGB, "--a1-code": raised.hexRGB, "--a1-text": text.hexRGB,
+         "--a1-muted": muted.hexRGB, "--a1-line": line.hexRGB, "--a1-hover": hover.hexRGB, "--a1-selected": selected.hexRGB,
+         "--a1-accent": accent.hexRGB, "--a1-brand": brand.hexRGB, "--a1-danger": danger.hexRGB]
+    }
 
     public static func current(dark: Bool) -> Palette {
         #if os(macOS)
@@ -150,15 +173,17 @@ public enum BrandImages {
         #endif
     }
 
+    /// The Todelora leaves symbol (D-046), derived from the approved light master without redrawing (see
+    /// docs/UI-DESIGN.md, Brand). Welcome and About; compact chrome shows the text wordmark only.
     public static var logo: Image {
-        if let img = image("heygenda_logo.png") {
+        if let img = image("todelora_symbol.png") {
             #if canImport(UIKit)
             return Image(uiImage: img)
             #else
             return Image(nsImage: img)
             #endif
         }
-        return Image(systemName: "bird")
+        return Image(systemName: "leaf")
     }
 
     public static var mountains: Image? {
@@ -171,23 +196,32 @@ public enum BrandImages {
     }
 }
 
-/// The two-tone text wordmark (D-040, AL1-SPEC-0028; was D-029): one word, "Tode" in the primary text token, "lora" in
-/// the accent-text (link) token of the current theme, live text in the system typeface at semibold, never an image. Compact chrome
-/// (the Mac header, the iPhone toolbar) shows the wordmark alone; the bird stays for the app icon, welcome, About and
-/// empty states. One accessibility element named "Todelora".
+/// The lowercase two-tone text wordmark (D-046, AL1-SPEC-0028 V01; supersedes the title-case D-040): one word,
+/// "tode" in the primary text token and "lora" in the wordmark-accent token of the current theme, Manrope 600 with
+/// -0.035 em tracking and 1.1 line height, live text and never an image. Compact chrome (the Mac header, the iPhone
+/// toolbar) shows the wordmark alone at 22 pt; the leaves symbol is the app icon, the welcome and About. One
+/// accessibility element named "Todelora" (the name in prose stays title case).
 public struct Wordmark: View {
     public static let name = "Todelora"
+    /// The visible text: lowercase, one word.
+    public static let text = "todelora"
+    /// Letter spacing in em (tokens typography.wordmark.letterSpacing) and line height (lineHeight 1.1).
+    public static let tracking: CGFloat = -0.035
+    public static let lineHeight: CGFloat = 1.1
+    public static let weight: Font.Weight = .semibold
+    /// Compact chrome size (native toolbar 22–26 logical units, D-046).
+    public static let toolbarSize: CGFloat = 22
     /// The two parts and their palette colors, in reading order (the tests check them against the tokens).
-    public static func parts(_ p: Palette) -> [(text: String, color: Color)] { [("Tode", p.text), ("lora", p.accent)] }
+    public static func parts(_ p: Palette) -> [(text: String, color: Color)] { [("tode", p.text), ("lora", p.wordmarkAccent)] }
 
     @Environment(\.palette) private var p
     let size: CGFloat
-    public init(size: CGFloat = 17) { self.size = size }
+    public init(size: CGFloat = Wordmark.toolbarSize) { self.size = size }
 
     public var body: some View {
         let parts = Wordmark.parts(p)
         Text("\(Text(parts[0].text).foregroundStyle(parts[0].color))\(Text(parts[1].text).foregroundStyle(parts[1].color))")
-            .appFont(size, .semibold)
+            .appFont(size, Wordmark.weight, tracking: Wordmark.tracking, lineHeight: Wordmark.lineHeight)
             .lineLimit(1)
             .fixedSize()
             .accessibilityElement(children: .ignore)
@@ -217,16 +251,109 @@ public struct WorkspaceBackground: View {
     }
 }
 
-/// Fixed design sizes that still follow Dynamic Type on iPhone (scaled relative to a text style); on the Mac, which has
-/// no Dynamic Type, the size stays as designed.
+/// The bundled Manrope typeface (D-046, design tokens typography 2.0.0): the upstream variable font from google/fonts,
+/// SIL OFL 1.1 (Resources/fonts/PROVENANCE.md). Registered once per process with Core Text (no runtime download);
+/// its named instances give the exact weights 400/500/600/700. If registration fails the system font is used, and Core
+/// Text falls back to system fonts for glyphs Manrope lacks. Native controls that draw their own text (menus, pickers,
+/// alerts, navigation titles) keep the system font.
+public enum AppTypeface {
+    public static let family = "Manrope"
+    static let file = "Manrope-VariableFont_wght"
+
+    /// Registers the font for this process; safe to call more than once (the apps call it at launch).
+    @discardableResult public static func register() -> Bool { registered }
+
+    public static var isAvailable: Bool { registered }
+
+    private static let registered: Bool = {
+        guard let url = UIResources.bundle.url(forResource: "fonts/" + file, withExtension: "ttf") else { return false }
+        var error: Unmanaged<CFError>?
+        if CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error) { return true }
+        // Already registered (for example by a second bundle copy): usable as long as Core Text knows the family.
+        let probe = CTFontCreateWithName("Manrope-Regular" as CFString, 12, nil)
+        return CTFontCopyFamilyName(probe) as String == family
+    }()
+
+    /// PostScript name of the named instance for a weight (Manrope's wght axis runs 200–800).
+    public static func postScriptName(_ weight: Font.Weight) -> String {
+        switch weight {
+        case .ultraLight, .thin: return "Manrope-ExtraLight"
+        case .light: return "Manrope-Light"
+        case .medium: return "Manrope-Medium"
+        case .semibold: return "Manrope-SemiBold"
+        case .bold: return "Manrope-Bold"
+        case .heavy, Font.Weight.black: return "Manrope-ExtraBold"
+        default: return "Manrope-Regular"
+        }
+    }
+
+    /// Default point size of a text style on this platform (Apple's type ramps at the default content size).
+    public static func size(of style: Font.TextStyle) -> CGFloat {
+        #if os(macOS)
+        switch style {
+        case .largeTitle: return 26
+        case .title: return 22
+        case .title2: return 17
+        case .title3: return 15
+        case .headline, .body: return 13
+        case .callout: return 12
+        case .subheadline: return 11
+        default: return 10 // footnote, caption, caption2
+        }
+        #else
+        switch style {
+        case .largeTitle: return 34
+        case .title: return 28
+        case .title2: return 22
+        case .title3: return 20
+        case .headline, .body: return 17
+        case .callout: return 16
+        case .subheadline: return 15
+        case .footnote: return 13
+        case .caption: return 12
+        default: return 11 // caption2
+        }
+        #endif
+    }
+}
+
+public extension Font {
+    /// Manrope for a text style, scaling with Dynamic Type on iPhone like the style it replaces. Headlines are 600.
+    static func app(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> Font {
+        let w = weight ?? (style == .headline ? .semibold : .regular)
+        guard AppTypeface.isAvailable else { return .system(style).weight(w) }
+        return .custom(AppTypeface.postScriptName(w), size: AppTypeface.size(of: style), relativeTo: style)
+    }
+
+    /// Manrope at an already scaled size (no further Dynamic Type scaling).
+    static func app(fixedSize size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        guard AppTypeface.isAvailable else { return .system(size: size, weight: weight) }
+        return .custom(AppTypeface.postScriptName(weight), fixedSize: size)
+    }
+}
+
+/// Fixed design sizes in Manrope that still follow Dynamic Type on iPhone (scaled relative to a text style); on the
+/// Mac, which has no Dynamic Type, the size stays as designed. Tracking is in em. lineHeight (a multiple of the size)
+/// sets the layout height of a single line of text, such as the wordmark (1.1); multi-line text leaves it nil.
 public struct AppFont: ViewModifier {
     @ScaledMetric var size: CGFloat
     let weight: Font.Weight
-    public init(size: CGFloat, weight: Font.Weight, relativeTo style: Font.TextStyle) {
+    let tracking: CGFloat
+    let lineHeight: CGFloat?
+    public init(size: CGFloat, weight: Font.Weight, relativeTo style: Font.TextStyle, tracking: CGFloat = 0, lineHeight: CGFloat? = nil) {
         _size = ScaledMetric(wrappedValue: size, relativeTo: style)
         self.weight = weight
+        self.tracking = tracking
+        self.lineHeight = lineHeight
     }
-    public func body(content: Content) -> some View { content.font(.system(size: size, weight: weight)) }
+    @ViewBuilder public func body(content: Content) -> some View {
+        let styled = content.font(.app(fixedSize: size, weight: weight)).tracking(tracking * size)
+        if let lineHeight {
+            styled.lineLimit(1).fixedSize().frame(height: (size * lineHeight).rounded(.up))
+        } else {
+            styled
+        }
+    }
 }
 
 public extension View {
@@ -240,8 +367,8 @@ public extension View {
         #endif
     }
 
-    func appFont(_ size: CGFloat, _ weight: Font.Weight = .regular) -> some View {
+    func appFont(_ size: CGFloat, _ weight: Font.Weight = .regular, tracking: CGFloat = 0, lineHeight: CGFloat? = nil) -> some View {
         let style: Font.TextStyle = size >= 26 ? .largeTitle : size >= 20 ? .title2 : size >= 16 ? .body : size >= 13 ? .subheadline : .caption
-        return modifier(AppFont(size: size, weight: weight, relativeTo: style))
+        return modifier(AppFont(size: size, weight: weight, relativeTo: style, tracking: tracking, lineHeight: lineHeight))
     }
 }

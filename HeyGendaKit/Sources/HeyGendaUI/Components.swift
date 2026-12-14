@@ -1,6 +1,21 @@
 import HeyGendaKit
 import SwiftUI
 
+/// The primary action button (components.json button.primary): the native prominent button on the brand fill with
+/// on-brand text, which is dark ink in the dark theme (D-046: white on #69A9EE would be 2.4:1), Manrope 600.
+public struct PrimaryButton: ViewModifier {
+    @Environment(\.palette) var p
+    public init() {}
+    public func body(content: Content) -> some View {
+        content.buttonStyle(.borderedProminent).tint(p.brand).foregroundStyle(p.onBrand).font(.app(.body, weight: .semibold))
+    }
+}
+
+public extension View {
+    /// See PrimaryButton.
+    func primaryButton() -> some View { modifier(PrimaryButton()) }
+}
+
 /// A rounded surface (task cards, panels).
 public struct Card<Content: View>: View {
     @Environment(\.palette) var p
@@ -74,7 +89,7 @@ public struct TagChip: View {
         HStack(spacing: 4) {
             // The tag's own color, else the color its name stands for (a "red" tag is red, AL1-SPEC-0023 §6).
             Circle().fill(p.tag(tag.color ?? ColorTag(tagName: tag.name)?.rawValue)).frame(width: 7, height: 7)
-            Text("#" + tag.name).font(.caption).foregroundStyle(p.text)
+            Text("#" + tag.name).font(.app(.caption)).foregroundStyle(p.text)
             if let onRemove {
                 Button(action: onRemove) { Image(systemName: "xmark").appFont(9, .bold) }
                     .buttonStyle(.plain).foregroundStyle(p.muted)
@@ -194,8 +209,8 @@ public struct EmptyState: View {
     public var body: some View {
         VStack(spacing: Space.s) {
             Image(systemName: symbol).appFont(34, .light).foregroundStyle(p.accent)
-            Text(title).font(.headline).foregroundStyle(p.text)
-            Text(message).font(.subheadline).foregroundStyle(p.muted).multilineTextAlignment(.center)
+            Text(title).font(.app(.headline)).foregroundStyle(p.text)
+            Text(message).font(.app(.subheadline)).foregroundStyle(p.muted).multilineTextAlignment(.center)
         }
         .padding(Space.xxl)
         .frame(maxWidth: 360)
@@ -271,7 +286,7 @@ public struct SyncBadge: View {
         let (color, label) = describe(model.syncStatus.state)
         HStack(spacing: 6) {
             Circle().fill(color).frame(width: 8, height: 8)
-            Text(label).font(.caption).foregroundStyle(p.muted)
+            Text(label).font(.app(.caption)).foregroundStyle(p.muted)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Sync: \(label)")

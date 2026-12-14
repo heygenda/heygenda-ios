@@ -76,7 +76,7 @@ public final class EditorController: NSObject, WKScriptMessageHandler, WKNavigat
             "doc": .object(note.doc ?? NoteDocument.paragraphs(note.body)),
             "readOnly": .bool(readOnly),
             "mode": .string(touch ? "touch" : "desktop"),
-            "theme": ["dark": .bool(model.palette.isDark), "vars": [:]],
+            "theme": ["dark": .bool(model.palette.isDark), "vars": .object(model.palette.editorVars.mapValues { .string($0) })],
             "limits": ["imageBytes": .int(Int64(NoteRules.maxPictureBytes))],
             "focus": .string(note.title.isEmpty && note.body.isEmpty ? "title" : "none"),
         ]
@@ -86,7 +86,8 @@ public final class EditorController: NSObject, WKScriptMessageHandler, WKNavigat
 
     public func setTheme(dark: Bool) {
         guard ready else { return }
-        call("setTheme", JSONValue.object(["dark": .bool(dark), "vars": [:]]).text)
+        let vars = Palette.current(dark: dark).editorVars.mapValues { JSONValue.string($0) }
+        call("setTheme", JSONValue.object(["dark": .bool(dark), "vars": .object(vars)]).text)
     }
 
     func call(_ method: String, _ arg: String) {

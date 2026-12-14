@@ -152,7 +152,7 @@ final class HeyGendaUITests: XCTestCase {
             ("my-day", "myday", nil), ("planned", "planned", nil), ("calendar", "planned", "calendar"), ("lists", "lists", nil),
             ("task-detail-attachment-tags", nil, "Send the workshop agenda"), ("contacts", nil, "contacts"),
             ("search", nil, "search"), ("settings", nil, "settings"), ("plan-for-me", nil, "plan"),
-            ("welcome", nil, nil), // first run: the bird on the welcome (AL1-SPEC-0026 BRAND-09)
+            ("welcome", nil, nil), // first run: the leaves symbol on the welcome (D-046, AL1-SPEC-0026 BRAND-09)
         ]
         for theme in ["light", "dark"] {
             for (name, tab, select) in shots {
