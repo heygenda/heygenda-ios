@@ -61,6 +61,31 @@ the foreground; App Store screenshot set from the Release build (`scripts/store-
 `store-screenshots`, `docs/store/iphone`); the same UI gate and hooks as the Mac. iOS build, XCUITests and the kit on
 the iOS Simulator run in CI only (no Xcode on the development Mac).
 
+## Spec items run on the Mac (2026-12-14)
+
+DEV only; Apple work on the owner's Mac (AL1-SPEC-0028 V05). Details per row in [FEATURE-MAP.md](FEATURE-MAP.md).
+
+- **Repositories renamed** to `todelora/macos` and `todelora/ios`; DEV discovery and website on `todelora.dev`
+  (AL1-SPEC-0028 R03/R04).
+- **Notes editor bundle** with Todelora text and the SEC-F-006 hardening (preserved attributes never copy
+  `__proto__`, `constructor`, `prototype`), byte for byte the build published by Android and Windows (R05/R06).
+  The Android copy's `manifest.json` still lists the previous `editor.css` hash; ours lists the real one.
+- **Mac App Store screenshots** regenerated with the Todelora wordmark (R07, BRAND-16; prepared, not submitted).
+- **Planned calendar**: reschedule by drag and drop (Mac) or menu, New task on a date (AL1-SPEC-0024 §6.1–6.2).
+- **Legal notice** link in About (AL1-SPEC-0023 §11.2).
+- **Shared lists**: rename (owner) and activity (owners, permitted editors). The API has no version for list names, so
+  the app checks the current name first and never overwrites a rename made meanwhile (a small race remains); activity
+  shows the newest 200 events (no cursor). Devserver E2E passed (backend `6142988`). Backend requests: a cursor for
+  activity, a version or If-Match on rename, endpoints for resending an invitation and the invitee's pending invitations.
+- **Plans list**: free options apart from paid plans that are not available yet, annual first, no savings words
+  (AL1-SPEC-0028 V09/V10, D-033, D-045).
+- **Upgrade evidence**: `scripts/upgrade-check.sh` (Mac) keeps a pre-rename build's data and settings (PASS).
+- **Repository community files and an App Store listing draft** (`docs/store/LISTING.md` in todelora/macos; owner
+  submits; private vulnerability reporting must be switched on by the owner).
+- **Blocked**: the new Todelora visual identity (V01/V05: logo, lowercase wordmark, muted blue palette and typography
+  not yet supplied, GAP-113); iPhone acceptance on this Mac (V05 forbids CI as a substitute and the Mac has no Xcode);
+  Magic content-abuse client states (BL-090: no refusal codes in the contract yet).
+
 ## Todelora rebranding (2026-12-13, AL1-SPEC-0028 R03/R06, DEV)
 
 Run on the owner's Mac (heygenda-strategy `11-planning/rebranding/TODELORA_NAMING_MAP.md`).
