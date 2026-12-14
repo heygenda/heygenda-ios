@@ -365,6 +365,18 @@ public actor SharedListsRepository {
         }
     }
 
+    /// The account's copy follows it to the partition of the space it opens (shared lists belong to the account, not
+    /// to a space): the source's copy, or none, replaces the target's, so there is only ever one, with its queue.
+    public static func move(account: String, from source: Store, to target: Store) {
+        guard source !== target else { return }
+        let key = "shared.v1." + account
+        target.setValue(source.value(key), for: key)
+        source.setValue(nil, for: key)
+    }
+
+    /// Deletes the account's copy from a partition that is not open (signing out).
+    public static func forget(account: String, in store: Store) { store.setValue(nil, for: "shared.v1." + account) }
+
     /// Before signing out: sends what it can, then deletes this device's copy.
     public func forgetThisDevice() async {
         if api.signedIn { await replayQueue() }

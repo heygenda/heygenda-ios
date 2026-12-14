@@ -187,7 +187,7 @@ public final class AppModel {
         }
         workspace = ws
         api = client
-        sync = SyncEngine(workspace: ws, api: client)
+        sync = SyncEngine(workspace: ws, api: client, space: partitions.active.tenantId)
         let cacheURL = partitions.root.appendingPathComponent("discovery-cache.json")
         let telemetryTx = telemetryTransport ?? APITelemetryTransport(api: client) {
             if client.baseURLs.isEmpty { client.baseURLs = await EndpointResolver(cacheURL: cacheURL).resolve() }
@@ -459,12 +459,13 @@ public final class AppModel {
             api.baseURLs = await EndpointResolver(cacheURL: partitions.root.appendingPathComponent("discovery-cache.json")).resolve()
         }
         await sync.setStatusHandler { status in
-            Task { @MainActor [weak self] in self?.syncStatus = status; self?.reload() }
+            Task { @MainActor [weak self] in self?.syncStatusChanged(status) }
         }
         await sync.setNotesActive(notesOn)
         if api.signedIn { scheduleSync(delay: 0.5) }
         // Signed in while the space list was incomplete (AL1-SPEC-0022 section 13): look for the space again.
         if api.signedIn, api.session?.tenantId == nil { try? await resolveSpace() }
+        else if api.signedIn { await refreshSpaces() }
         await refreshFileLimits()
     }
 
@@ -495,7 +496,7 @@ public final class AppModel {
 
     public func syncNow() async {
         let s = await sync.syncNow()
-        syncStatus = s
+        syncStatusChanged(s)
     }
 
     public func startSignIn(email: String) async throws -> APIClient.Challenge {
@@ -513,11 +514,13 @@ public final class AppModel {
         let created = try await api.verify(email: email, code: code, challengeId: challenge.id, deviceName: deviceName)
         guard let s = api.session else { return }
         track(.registrationDone(newAccount: created))
+        // A sign-in always opens the account's Personal space (AL1-SPEC-0011 MIG-10): its partition, or this device's
+        // unbound local data, which joins it only after the merge preview. Other spaces are chosen afterwards.
         let entry = partitions.select(forUser: s.userId)
         if workspace.store.directory?.lastPathComponent != entry.name { try switchPartition(to: entry.name) }
         session = s
         // The space this device already knows for the account (its partition, or the session it is signing in again to).
-        knownSpace = entry.tenantId ?? (before?.userId == s.userId ? before?.tenantId : nil)
+        knownSpace = entry.tenantId ?? (before?.userId == s.userId && before?.inPersonalSpace == true ? before?.tenantId : nil)
         try await resolveSpace()
     }
 
@@ -532,7 +535,9 @@ public final class AppModel {
         guard var info = api.session else { return }
         let space: APIClient.Space
         do {
-            space = try await api.personalSpace(known: info.tenantId ?? knownSpace)
+            let list = try await api.spaceList()
+            noteSpaces(list)
+            space = try await api.personalSpace(in: list, known: info.tenantId ?? knownSpace)
         } catch let e as APIError where e.isSpacesIncomplete {
             syncStatus = SyncStatus(state: .errorRetryable, message: e.message)
             retrySpaceLater(attempt: attempt)
@@ -544,8 +549,10 @@ public final class AppModel {
         guard api.session?.userId == info.userId else { return }
         info.tenantId = space.id
         info.tenantName = space.name
+        info.tenantType = "personal"
         api.session = info
         session = info
+        if !spaces.contains(where: { $0.id == space.id }) { spaces.insert(space, at: 0) }
         entitlements = try? await api.entitlements(tenant: space.id)
         if !info.syncEnabled { syncStatus = SyncStatus(state: .readyOff) }
         shared.reset()
@@ -568,10 +575,24 @@ public final class AppModel {
     public func enableSync() async {
         guard let s = api.session, let tenant = s.tenantId else { return }
         // Only this account's own partition is ever merged into its space (MIG-09).
-        guard partitions.active.userId == s.userId, workspace.store.directory?.lastPathComponent == partitions.active.name else { return }
+        let entry = partitions.active
+        guard entry.userId == s.userId, workspace.store.directory?.lastPathComponent == entry.name else { return }
+        // Only into the space this partition belongs to: local data not bound yet joins the Personal space only (MIG-10),
+        // and a partition made for a shared space syncs with that space alone. A Personal partition bound to an earlier
+        // Personal space may join the account's current one (the existing rule; the user turns Cloud Sync on again).
+        if entry.isPersonal ? !s.inPersonalSpace : entry.tenantId != tenant {
+            syncStatus = SyncStatus(state: .errorPermanent, message: "This space's data on this device belongs to another space. Nothing was merged.")
+            return
+        }
         partitions.bind(tenantId: tenant)
+        if await sync.space.map({ $0 != tenant }) == true {
+            // A Personal partition bound to an earlier Personal space: its engine is replaced by one for this space.
+            await sync.close()
+            installEngine(workspace)
+        }
         syncStatus = await sync.enable(tenantId: tenant)
         session = api.session
+        partitions.setSyncOn(session?.syncEnabled == true)
         if session?.syncEnabled == true { track(.syncEnabled) }
         await refreshFileLimits()
     }
@@ -579,6 +600,7 @@ public final class AppModel {
     public func pauseSync() async {
         await sync.pause()
         session = api.session
+        partitions.setSyncOn(false)
         syncStatus = SyncStatus(state: .paused)
     }
 
@@ -588,19 +610,34 @@ public final class AppModel {
             return
         }
         entitlements = try? await api.entitlements(tenant: tenant)
+        await refreshSpaces()
         await refreshFileLimits()
     }
 
     /// Ends the session on the server and here. `removeData` deletes this account's local copy (user-controlled).
     public func signOut(removeData: Bool) async {
-        // The shared lists' copy never outlives the sign-in on this device (§3.5): queued changes are sent first.
+        // The shared lists' copy never outlives the sign-in on this device (§3.5): queued changes are sent first. A copy
+        // left in another of the account's partitions (a space switch stopped half-way) goes too.
         await shared.forgetThisDevice()
+        if let user = api.session?.userId {
+            for entry in partitions.entries(forUser: user) where entry.name != partitions.active.name
+                && FileManager.default.fileExists(atPath: partitions.directory(entry.name).path) {
+                if let other = try? Store(directory: partitions.directory(entry.name)) {
+                    other.postsChanges = false
+                    SharedListsRepository.forget(account: user, in: other)
+                }
+            }
+        }
         await api.signOut()
         session = nil
         entitlements = nil
         fileLimits = .local
+        spaces = []
+        spacesPartial = false
         spaceRetry?.cancel()
         knownSpace = nil
+        syncTask?.cancel(); syncTask = nil
+        await sync.close()
         partitions.signedOut(removeData: removeData)
         try? switchPartition(to: partitions.active.name)
         syncStatus = SyncStatus(state: .signInRequired)
@@ -622,7 +659,13 @@ public final class AppModel {
     /// data under another account's session (and sync it into that account's space), or show it signed out.
     static func reconcile(_ partitions: Partitions, with api: APIClient) {
         if api.signedIn, var s = api.session {
-            if partitions.active.userId != s.userId { partitions.select(forUser: s.userId) }
+            // The space the session names decides (a space switch writes the partition registry first, then the
+            // session): a shared space opens its own partition, the Personal space the account's Personal partition.
+            if let t = s.tenantId, !s.inPersonalSpace, let type = s.tenantType {
+                partitions.select(forUser: s.userId, space: t, type: type)
+            } else if partitions.active.userId != s.userId || !partitions.active.isPersonal {
+                partitions.select(forUser: s.userId)
+            }
             // Bound to another space of this account: never merge into it silently; Cloud Sync is turned on again by the user.
             if let bound = partitions.active.tenantId, s.syncEnabled, s.tenantId != bound {
                 s.syncEnabled = false
@@ -634,16 +677,182 @@ public final class AppModel {
     }
 
     private func switchPartition(to name: String) throws {
-        let store = try Store(directory: partitions.directory(name))
+        open(try Store(directory: partitions.directory(name)))
+    }
+
+    /// Shows the active partition's database, with a sync engine bound to its space.
+    private func open(_ store: Store) {
+        let previous = sync
+        Task { await previous.close() } // the partition left behind never syncs again from this model
         let ws = Workspace(store: store, reminders: notifier, now: workspace.now, zone: workspace.zone)
         workspace = ws
-        sync = SyncEngine(workspace: ws, api: api)
-        let notesActive = notesOn
-        Task { await sync.setStatusHandler { status in Task { @MainActor [weak self] in self?.syncStatus = status; self?.reload() } }; await sync.setNotesActive(notesActive) }
+        installEngine(ws)
         ws.ensureDefaultList()
         observe()
         reload()
         notifier.rescheduleAll(tasks: ws.tasks(), events: ws.events())
+    }
+
+    /// A sync engine for the active partition, bound to its space.
+    private func installEngine(_ ws: Workspace) {
+        let engine = SyncEngine(workspace: ws, api: api, space: partitions.active.tenantId)
+        sync = engine
+        let notesActive = notesOn
+        Task { await engine.setStatusHandler { status in Task { @MainActor [weak self] in self?.syncStatusChanged(status) } }; await engine.setNotesActive(notesActive) }
+    }
+
+    /// A sync run's state; the session follows when the run changed it (Cloud Sync stopped after access ended).
+    private func syncStatusChanged(_ status: SyncStatus) {
+        syncStatus = status
+        if status.state == .errorPermanent, let s = api.session, s != session { session = s; if !s.syncEnabled { partitions.setSyncOn(false) } }
+        reload()
+    }
+
+    // MARK: - Spaces (CLOUD-SPACE-01)
+
+    /// The account's spaces as the server last listed them (personal, family, organization), for the space switcher.
+    public internal(set) var spaces: [APIClient.Space] = []
+    /// The last list was incomplete (AL1-SPEC-0022 §13): a space missing from it is not known to be gone.
+    public internal(set) var spacesPartial = false
+    /// The active space is no longer one of the account's spaces (a complete list without it): sync stopped, the copy
+    /// on this device is kept and readable (ADR 0005 rule 7 as on every Apple sync path: nothing is deleted).
+    public internal(set) var lostActiveSpace = false
+    /// A space switch is running.
+    public private(set) var switchingSpace = false
+
+    /// What the switcher shows: the account's spaces, and the active one even when access to it ended.
+    public var spaceChoices: [APIClient.Space] {
+        guard let s = session, let t = s.tenantId else { return spaces }
+        if spaces.contains(where: { $0.id == t }) { return spaces }
+        return spaces + [APIClient.Space(id: t, type: s.tenantType ?? "personal", name: s.tenantName ?? "Space", role: "")]
+    }
+
+    /// The switcher is shown only to an account with more than one space (a single-space account sees no change).
+    public var showsSpaceSwitcher: Bool { api.signedIn && session?.tenantId != nil && spaceChoices.count > 1 }
+
+    /// The result of ``switchSpace(to:keepingUnsynced:)``.
+    public enum SpaceSwitch: Equatable, Sendable {
+        case switched, unchanged
+        /// Refused: this many changes of the current space are not synced yet. Nothing changed; asking again with
+        /// `keepingUnsynced` switches and keeps them in this space's database, sent when the space is opened again.
+        case unsyncedChanges(Int)
+        case failed(String)
+    }
+
+    /// Changes of the active space that have not reached the cloud (its sync queue). Queued shared-list changes are
+    /// the account's, not a space's: their copy moves with the account to the space that is opened.
+    public func unsyncedChanges() -> Int { workspace.store.outbox().count }
+
+    func noteSpaces(_ list: APIClient.SpaceList) {
+        spacesPartial = list.partial
+        if list.partial {
+            // Keep the spaces known here; add the ones this answer has.
+            var merged = list.spaces
+            for old in spaces where !merged.contains(where: { $0.id == old.id }) { merged.append(old) }
+            spaces = merged
+        } else {
+            spaces = list.spaces
+        }
+        spaces = spaces.sorted { (APIClient.Space.order($0.type), $0.name.lowercased()) < (APIClient.Space.order($1.type), $1.name.lowercased()) }
+    }
+
+    /// Reads the account's spaces again. When a complete list no longer has the active space, Cloud Sync stops and
+    /// says so; the data on this device stays (it is never deleted without the user's choice).
+    public func refreshSpaces() async {
+        guard api.signedIn, let list = try? await api.spaceList(), api.signedIn else { return }
+        noteSpaces(list)
+        guard let s = api.session, let t = s.tenantId else { return }
+        if let current = list.spaces.first(where: { $0.id == t }) {
+            lostActiveSpace = false
+            if current.name != s.tenantName, !current.name.isEmpty {
+                var renamed = s
+                renamed.tenantName = current.name
+                api.session = renamed
+                session = renamed
+            }
+        } else if !list.partial {
+            lostActiveSpace = true
+            if s.syncEnabled {
+                var stopped = s
+                stopped.syncEnabled = false
+                api.session = stopped
+                session = stopped
+                partitions.setSyncOn(false)
+            }
+            syncStatus = SyncStatus(state: .errorPermanent,
+                                    message: "You no longer have access to this space. Sync stopped; your local data is kept.")
+        }
+    }
+
+    /// Opens another of the account's spaces: syncs the current one first, closes its database and sync, opens the
+    /// other space's own database (made empty on first use), binds the API to that space and syncs it. Changes that
+    /// could not be sent refuse the switch unless `keepingUnsynced` (the user confirmed): they stay in this space's
+    /// database and are sent when it is opened again. No task, list, note or event is ever moved, merged or deleted between
+    /// spaces; only the account's shared-lists copy follows the account.
+    @discardableResult
+    public func switchSpace(to target: APIClient.Space, keepingUnsynced: Bool = false) async -> SpaceSwitch {
+        guard api.signedIn, let start = api.session, let from = start.tenantId else { return .failed("Sign in to choose a space.") }
+        if from == target.id { return .unchanged }
+        guard spaces.contains(where: { $0.id == target.id }), !target.id.isEmpty else { return .failed("This space is not available to your account.") }
+        guard !switchingSpace else { return .failed("Another space is opening. Try again in a moment.") }
+        switchingSpace = true
+        defer { switchingSpace = false }
+
+        // 1. Sync first: what can be sent now is sent.
+        if !keepingUnsynced {
+            if unsyncedChanges() > 0, start.syncEnabled { await syncNow() }
+            let left = unsyncedChanges()
+            if left > 0 { return .unsyncedChanges(left) }
+        }
+
+        // 2. Close the current space: no scheduled sync, a run in progress ends first, the engine accepts no more.
+        syncTask?.cancel(); syncTask = nil
+        await sync.close()
+        guard var s = api.session, s.userId == start.userId, s.tenantId == from else { return .failed("The account changed. Nothing was switched.") }
+        partitions.setSyncOn(s.syncEnabled)
+        let source = workspace.store
+        let wasSyncing = s.syncEnabled
+
+        // 3. The target's partition and database (the registry is written before the session, so an app stopped in
+        //    between reopens the space the session still names: `reconcile`). A database that cannot be opened leaves
+        //    everything as it was.
+        let sourceName = partitions.active.name
+        let (entry, created) = partitions.select(forUser: s.userId, space: target.id, type: target.type)
+        let store: Store
+        do {
+            store = try Store(directory: partitions.directory(entry.name))
+        } catch {
+            partitions.activate(sourceName)
+            installEngine(workspace)
+            scheduleSync(delay: 0)
+            return .failed("This space could not be opened on this device. Nothing was changed.")
+        }
+        let targetSync: Bool = created ? wasSyncing : (entry.syncOn ?? false)
+
+        // 4. Bind the API to the target space.
+        s.tenantId = target.id
+        s.tenantName = target.name
+        s.tenantType = target.type
+        s.syncEnabled = targetSync && (entry.tenantId == nil || entry.tenantId == target.id)
+        api.session = s
+        session = s
+        lostActiveSpace = false
+
+        // 5. Open its database and sync there. The shared lists' copy (the account's, not a space's) moves along.
+        shared.reset()
+        open(store)
+        SharedListsRepository.move(account: s.userId, from: source, to: store)
+        entitlements = nil
+        fileLimits = cachedFileLimits()
+        syncStatus = SyncStatus(state: s.syncEnabled ? .syncing : .readyOff)
+        entitlements = try? await api.entitlements(tenant: target.id)
+        Task { await shared.refresh() }
+        await refreshFileLimits()
+        if s.syncEnabled {
+            if created { syncStatus = await sync.enable(tenantId: target.id); session = api.session; partitions.setSyncOn(session?.syncEnabled == true) }
+            else { await syncNow() }
+        }
+        return .switched
     }
 
     var deviceName: String {

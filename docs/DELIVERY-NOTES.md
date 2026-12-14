@@ -79,6 +79,11 @@ DEV only; Apple work on the owner's Mac (AL1-SPEC-0028 V05). Details per row in 
   activity, a version or If-Match on rename, endpoints for resending an invitation and the invitee's pending invitations.
 - **Plans list**: free options apart from paid plans that are not available yet, annual first, no savings words
   (AL1-SPEC-0028 V09/V10, D-033, D-045).
+- **Several spaces** (CLOUD-SPACE-01): accounts with several spaces choose the active one in Settings → Account &
+  Cloud; one database per space (the existing partition registry, extended); a switch syncs first or is refused while
+  changes are unsent unless confirmed; an interrupted switch never mixes spaces; guest data still merges into the
+  Personal space only; losing a space stops sync and keeps the data. Devserver E2E with a Personal and a Family space
+  passed (backend `6142988`, `-grant-paid`). No compact switcher outside Settings (no Windows or Web precedent).
 - **Upgrade evidence**: `scripts/upgrade-check.sh` (Mac) keeps a pre-rename build's data and settings (PASS).
 - **Repository community files and an App Store listing draft** (`docs/store/LISTING.md` in todelora/macos; owner
   submits; private vulnerability reporting must be switched on by the owner).

@@ -84,6 +84,12 @@ public struct SessionInfo: Codable, Sendable, Equatable {
     public var tenantName: String?
     public var syncEnabled: Bool
     public var deviceId: String?
+    /// The active space's type (`personal`, `family`, `organization`); nil in sessions saved before spaces could be
+    /// chosen, which always used the Personal space.
+    public var tenantType: String? = nil
+
+    /// The active space is the account's Personal space (or none is chosen yet).
+    public var inPersonalSpace: Bool { tenantType == nil || tenantType == "personal" }
 }
 
 /// The `/v1` API client: bearer tokens with rotation, failover between discovered endpoints, stable error codes.
@@ -242,6 +248,20 @@ public final class APIClient: @unchecked Sendable {
 
     public struct Space: Sendable, Hashable, Identifiable {
         public let id: String, type: String, name: String, role: String
+        public init(id: String, type: String, name: String, role: String) { self.id = id; self.type = type; self.name = name; self.role = role }
+
+        /// Personal first, then Family, then Organization (the switcher's order).
+        public static func order(_ type: String) -> Int { ["personal": 0, "family": 1, "organization": 2][type] ?? 3 }
+
+        /// The type as people read it.
+        public var typeName: String {
+            switch type {
+            case "personal": return "Personal"
+            case "family": return "Family"
+            case "organization": return "Organization"
+            default: return type.capitalized
+            }
+        }
     }
 
     /// The spaces the account belongs to. `partial`: a cell holding some of them did not answer (AL1-SPEC-0022 §13):
@@ -265,7 +285,11 @@ public final class APIClient: @unchecked Sendable {
     /// (AL1-SPEC-0022 §13) nothing is created: the space already known on this device (`known`) is kept, and without one
     /// `APIError.spacesIncomplete` asks to try again later, so a cell outage never makes a second personal space.
     public func personalSpace(known: String? = nil) async throws -> Space {
-        let list = try await spaceList()
+        try await personalSpace(in: try await spaceList(), known: known)
+    }
+
+    /// ``personalSpace(known:)`` from a space list already fetched.
+    public func personalSpace(in list: SpaceList, known: String? = nil) async throws -> Space {
         if let s = list.spaces.first(where: { $0.type == "personal" }) { return s }
         if list.partial {
             if let known, !known.isEmpty {

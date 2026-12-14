@@ -185,12 +185,13 @@ struct AccountSettings: View {
             if let s = model.session, model.api.signedIn {
                 Section("Signed in") {
                     LabeledContent("Account", value: s.email)
-                    LabeledContent("Space", value: s.tenantName ?? "Personal")
+                    if !model.showsSpaceSwitcher { LabeledContent("Space", value: s.tenantName ?? "Personal") }
                     if let e = model.entitlements {
                         LabeledContent("Plan", value: e.string("plan_name") ?? e.string("plan") ?? "—")
                         LabeledContent("Status", value: (e.string("entitlement_state") ?? "—").replacingOccurrences(of: "_", with: " ").capitalized)
                     }
                 }
+                if model.showsSpaceSwitcher { SpaceSwitcherSection() }
                 Section("Cloud Sync") {
                     HStack { SyncBadge(); Spacer(); if let d = model.syncStatus.lastSynced { Text("Last synced \(d.formatted(.relative(presentation: .named)))").font(.caption).foregroundStyle(p.muted) } }
                     if let m = model.syncStatus.message { Text(m).font(.callout).foregroundStyle(p.muted) }
@@ -279,6 +280,73 @@ struct AccountSettings: View {
             do { try await model.verify(email: email.trimmingCharacters(in: .whitespaces), code: code, challenge: challenge); self.challenge = nil; code = "" }
             catch { self.error = (error as? APIError)?.code == "INVALID_CODE" ? "That code didn't work. Check it, or ask for a new one." : error.localizedDescription }
             busy = false
+        }
+    }
+}
+
+/// Settings → Account & Cloud → Space (CLOUD-SPACE-01): only for an account with more than one space. Each space has
+/// its own data on this device; the active one is checked. A switch syncs first; changes that could not be sent are
+/// named and kept in their space, and the switch happens only when the user confirms.
+struct SpaceSwitcherSection: View {
+    @Environment(\.palette) var p
+    @Environment(AppModel.self) var model
+    @State private var pending: (space: APIClient.Space, count: Int)?
+    @State private var error: String?
+
+    var body: some View {
+        Section {
+            ForEach(model.spaceChoices) { space in
+                let active = space.id == model.session?.tenantId
+                Button { choose(space, keepingUnsynced: false) } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(space.name.isEmpty ? space.typeName : space.name).foregroundStyle(p.text)
+                            Text(detail(space)).font(.caption).foregroundStyle(p.muted)
+                        }
+                        Spacer()
+                        if active { Image(systemName: "checkmark").foregroundStyle(p.accent).accessibilityHidden(true) }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(model.switchingSpace)
+                .accessibilityAddTraits(active ? .isSelected : [])
+                .accessibilityIdentifier("space-\(space.type)-\(space.id)")
+            }
+            if model.switchingSpace { ProgressView().accessibilityLabel("Opening the space") }
+            if let error { Text(error).font(.callout).foregroundStyle(p.danger) }
+        } header: {
+            Text("Space")
+        } footer: {
+            Text("Each space keeps its own tasks and lists on this device. Switching never moves anything between spaces.")
+                .font(.caption).foregroundStyle(p.muted)
+        }
+        .confirmationDialog(pending.map { "Switch to “\($0.space.name)”?" } ?? "", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+                            titleVisibility: .visible) {
+            if let pending { Button("Switch anyway") { choose(pending.space, keepingUnsynced: true) } }
+            Button("Cancel", role: .cancel) { pending = nil }
+        } message: {
+            let count = pending?.count ?? 0
+            Text("\(count == 1 ? "1 change" : "\(count) changes") in “\(model.session?.tenantName ?? "this space")” could not be synced yet. They stay in that space on this device and sync when you switch back. Nothing is deleted.")
+        }
+    }
+
+    func detail(_ space: APIClient.Space) -> String {
+        var parts = [space.typeName]
+        if !space.role.isEmpty { parts.append(space.role.capitalized) }
+        if space.id == model.session?.tenantId, model.lostActiveSpace { parts.append("No longer available to you") }
+        return parts.joined(separator: " · ")
+    }
+
+    func choose(_ space: APIClient.Space, keepingUnsynced: Bool) {
+        error = nil
+        pending = nil
+        Task {
+            switch await model.switchSpace(to: space, keepingUnsynced: keepingUnsynced) {
+            case .unsyncedChanges(let count): pending = (space, count)
+            case .failed(let message): error = message
+            case .switched, .unchanged: break
+            }
         }
     }
 }

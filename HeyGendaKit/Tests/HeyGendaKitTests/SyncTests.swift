@@ -375,6 +375,61 @@ struct PartitionTests {
         #expect(p.select(forUser: "alice").name == "local")
     }
 
+    /// CLOUD-SPACE-01: each further space of an account gets its own database, bound to that space at once; the
+    /// Personal partition (where unbound local data waits for the merge) is never one made for a shared space.
+    @Test func eachSpaceOfAnAccountHasItsOwnPartition() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("a1-partitions-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let p = Partitions(root: root)
+        let personal = p.select(forUser: "alice")
+        #expect(personal.name == "local" && personal.tenantId == nil && personal.isPersonal)
+        let (family, created) = p.select(forUser: "alice", space: "t-fam", type: "family")
+        #expect(created && family.name != personal.name && family.tenantId == "t-fam" && !family.isPersonal)
+        #expect(p.active == family)
+        let again = p.select(forUser: "alice", space: "t-fam", type: "family")
+        #expect(!again.created && again.entry.name == family.name)
+        // A sign-in always comes back to the Personal partition, never the Family one.
+        #expect(p.select(forUser: "alice").name == personal.name)
+        #expect(p.select(forUser: "alice", space: "t-personal", type: "personal").entry.name == personal.name)
+        // Another account's space of the same id is another partition.
+        p.signedOut(removeData: false)
+        #expect(p.select(forUser: "bob", space: "t-fam", type: "family").entry.name != family.name)
+        p.setSyncOn(true)
+        #expect(p.active.syncOn == true)
+        // Removing an account's data removes every one of its spaces.
+        p.signedOut(removeData: false)
+        p.select(forUser: "alice")
+        for e in p.entries(forUser: "alice") { try FileManager.default.createDirectory(at: p.directory(e.name), withIntermediateDirectories: true) }
+        p.signedOut(removeData: true)
+        #expect(p.entries(forUser: "alice").isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: p.directory(family.name).path))
+        #expect(p.entries(forUser: "bob").count == 1)
+    }
+
+    /// A registry written before spaces could be chosen reads as before: every partition is a Personal one.
+    @Test func aRegistryFromBeforeSpacesStillReads() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("a1-partitions-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data(#"{"active":"local","entries":[{"name":"local","userId":"alice","tenantId":"t-1"}]}"#.utf8)
+            .write(to: root.appendingPathComponent("partitions.json"))
+        let p = Partitions(root: root)
+        #expect(p.active.isPersonal && p.active.tenantId == "t-1" && p.active.syncOn == nil)
+        #expect(p.select(forUser: "alice").name == "local")
+    }
+
+    /// The shared lists' copy belongs to the account: it follows it to the space opened, never duplicated.
+    @Test func theSharedListsCopyFollowsTheAccount() throws {
+        let a = try Store(directory: nil), b = try Store(directory: nil)
+        a.postsChanges = false; b.postsChanges = false
+        a.setValue("copy", for: "shared.v1.alice")
+        b.setValue("stale", for: "shared.v1.alice")
+        SharedListsRepository.move(account: "alice", from: a, to: b)
+        #expect(a.value("shared.v1.alice") == nil && b.value("shared.v1.alice") == "copy")
+        SharedListsRepository.move(account: "alice", from: a, to: b) // nothing in the source: none in the target either
+        #expect(b.value("shared.v1.alice") == nil)
+    }
+
     /// Installs from before the Hey Genda rename keep their data: the store reopens the same file (D-021).
     @Test func theStoreReopensTheDatabaseOfExistingInstalls() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("a1-store-\(UUID().uuidString)")

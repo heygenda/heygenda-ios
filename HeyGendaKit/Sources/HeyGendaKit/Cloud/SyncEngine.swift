@@ -35,9 +35,30 @@ public actor SyncEngine {
     static let maxPushBytes = 6 << 20
     static let maxDownloads = 100
 
-    public init(workspace: Workspace, api: APIClient) {
+    /// The space this engine's database belongs to (its partition's space). A run never starts while the session
+    /// names another space, so one space's local data can never be pushed into another (an app switching spaces, or a
+    /// session and partition out of step). Nil only for a partition not bound yet, which `enable` binds.
+    public private(set) var space: String?
+    /// Closed when the app leaves this partition (another space, sign-out): no further runs start.
+    public private(set) var closed = false
+
+    public init(workspace: Workspace, api: APIClient, space: String? = nil) {
         self.workspace = workspace
         self.api = api
+        self.space = space
+    }
+
+    /// Stops this engine for good and waits for a run in progress to end, so nothing of this partition is sent or
+    /// received after the app moved to another one.
+    public func close() async {
+        closed = true
+        if let r = running { _ = await r.value }
+    }
+
+    /// The session's space when it is this engine's space (or the engine is not bound yet), else nil.
+    private func sessionSpace() -> String? {
+        guard let t = api.session?.tenantId, space == nil || space == t else { return nil }
+        return t
     }
 
     public func setStatusHandler(_ handler: @escaping @Sendable (SyncStatus) -> Void) { onStatus = handler }
@@ -64,8 +85,10 @@ public actor SyncEngine {
     /// it (nothing replaced or deleted), queue everything local the cloud does not have, then sync.
     @discardableResult
     public func enable(tenantId: String) async -> SyncStatus {
+        guard !closed, space == nil || space == tenantId else { return status }
         set(.bootstrapping)
         guard var s = api.session else { set(.signInRequired); return status }
+        space = tenantId
         s.tenantId = tenantId
         s.syncEnabled = true
         api.session = s
@@ -98,6 +121,7 @@ public actor SyncEngine {
     @discardableResult
     public func syncNow() async -> SyncStatus {
         while let r = running { _ = await r.value }
+        if closed { return status }
         let t = Task { () -> SyncStatus in
             let s = await self.runOnce()
             self.running = nil
@@ -111,6 +135,7 @@ public actor SyncEngine {
         guard api.configured else { set(.localOnly); return status }
         guard let s = api.session, api.signedIn else { set(.signInRequired); return status }
         guard let tenant = s.tenantId else { set(.readyOff); return status }
+        guard sessionSpace() == tenant else { return status } // another space's session: never this database
         guard s.syncEnabled else { set(.paused); return status }
         set(.syncing)
         do {
@@ -143,7 +168,7 @@ public actor SyncEngine {
         } else if e.code == "UNAUTHENTICATED" || e.code == "REFRESH_INVALID" || e.code == "REFRESH_REUSED" || e.status == 401 {
             set(.authRequired, "Sign in again to resume Cloud Sync. Nothing was deleted.")
         } else if e.code == "TENANT_NOT_FOUND" {
-            if var s = api.session { s.syncEnabled = false; api.session = s }
+            if var s = api.session, sessionSpace() != nil { s.syncEnabled = false; api.session = s }
             set(.errorPermanent, "You no longer have access to this space. Sync stopped; your local data is kept.")
         } else if e.status >= 500 || e.status == 429 || e.status == 408 {
             set(.errorRetryable, "The cloud is busy. Todelora will retry.")
@@ -592,7 +617,7 @@ public actor SyncEngine {
 
     /// Downloads a task attachment added on another device, on demand, verified by its hash.
     public func downloadTaskFile(sha: String) async -> Bool {
-        guard let s = api.session, let tenant = s.tenantId, s.syncEnabled else { return false }
+        guard !closed, let s = api.session, let tenant = sessionSpace(), s.syncEnabled else { return false }
         guard let (data, _) = try? await api.raw("GET", "/v1/task-files/\(sha)", tenant: tenant) else { return false }
         return (try? workspace.storeBlob(.taskFile, data, mime: nil, uploaded: true)) == sha
     }

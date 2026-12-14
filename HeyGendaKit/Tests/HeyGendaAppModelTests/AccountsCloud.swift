@@ -9,13 +9,16 @@ final class AccountsCloud: HTTPTransport, @unchecked Sendable {
     struct Rec { var obj: JSONObject; var version: Int64; var deleted: Bool }
     final class Space {
         let id: String, type: String
+        var name: String
         var paid = true
         var records: [String: Rec] = [:] // "kind/id"
         var log: [(seq: Int, key: String)] = []
         var receipts: [String: JSONObject] = [:]
         var files: [String: Data] = [:]
         var completions: [JSONObject] = []
-        init(id: String, type: String) { self.id = id; self.type = type }
+        init(id: String, type: String, name: String? = nil) {
+            self.id = id; self.type = type; self.name = name ?? (type == "personal" ? "My space" : "Space")
+        }
     }
 
     let lock = NSLock()
@@ -51,6 +54,17 @@ final class AccountsCloud: HTTPTransport, @unchecked Sendable {
     }
 
     func space(_ id: String) -> Space { lock.withLock { spaces[id]! } }
+
+    /// Adds `user` to a shared space (made on first use), listed after the spaces it already has.
+    func join(_ user: String, _ id: String, type: String = "family", name: String = "Family") {
+        lock.withLock {
+            if spaces[id] == nil { spaces[id] = Space(id: id, type: type, name: name) }
+            if !(members[user] ?? []).contains(id) { members[user, default: []].append(id) }
+        }
+    }
+
+    /// Ends `user`'s membership of a space (removed by its owner, or the space deleted).
+    func leave(_ user: String, _ id: String) { lock.withLock { members[user]?.removeAll { $0 == id } } }
 
     /// Creates in `tenant` (the server accepted them), so they can be checked one by one.
     func creates(in tenant: String) -> [String] {
@@ -119,7 +133,7 @@ final class AccountsCloud: HTTPTransport, @unchecked Sendable {
         switch (method, path) {
         case ("POST", "/v1/auth/logout"): return (204, nil, nil, false)
         case ("GET", "/v1/tenants"):
-            return (200, ["tenants": .array(mine.map { id in .object(["id": .string(id), "type": .string(spaces[id]!.type), "name": "Space", "role": "owner"]) })], nil, false)
+            return (200, ["tenants": .array(mine.map { id in .object(["id": .string(id), "type": .string(spaces[id]!.type), "name": .string(spaces[id]!.name), "role": .string(spaces[id]!.type == "personal" ? "owner" : "member")]) })], nil, false)
         case ("POST", "/v1/tenants"):
             return error(409, "UNEXPECTED_CREATE")
         default: break
