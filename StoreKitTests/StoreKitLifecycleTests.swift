@@ -198,6 +198,7 @@ final class StoreKitLifecycleTests: XCTestCase {
             diagnosis += "next launch submitted=\(submitted); updates \(updates2); unfinished \(unfinished2); session \(sessionState); message \(store.billing.message ?? "-")"
         }
         seen.stop()
+        print("STOREKIT-NOTE Ask to Buy approval submitted=\(submitted) by \(by.verifier === store.verifier ? "the running app (Transaction.updates)" : "the next launch (Transaction.unfinished)"). \(diagnosis)")
         XCTAssertTrue(submitted, "the approved purchase reaches the server. " + diagnosis)
         let sent = await by.verifier.received
         let report = try XCTUnwrap(sent.first?.report)

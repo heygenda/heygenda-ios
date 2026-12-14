@@ -82,6 +82,9 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build/dd \
             -only-testing:HeyGendaStoreKitTests \
             -resultBundlePath build/storekit-tests.xcresult 2>&1 | tee build/storekit-tests.log | xcbeautify --renderer github-actions
+      - name: StoreKit notes
+        if: always()
+        run: grep -o "STOREKIT-NOTE.*" build/storekit-tests.log | head -5 | sed 's/^/::notice title=storekit-note::/' || true
       - name: Report why the StoreKit tests failed (annotations, readable without the logs)
         if: failure()
         run: |
