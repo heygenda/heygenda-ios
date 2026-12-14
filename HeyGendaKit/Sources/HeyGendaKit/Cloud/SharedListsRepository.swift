@@ -384,6 +384,53 @@ public actor SharedListsRepository {
         return list
     }
 
+    /// Renames the list (owner; needs a connection). `expected` is the name the person started from: the contract has no
+    /// version for list names, so the current name is read first and a rename someone else made meanwhile is never
+    /// overwritten silently (``SharedRenameConflict``; the copy then shows their name). The server's answer updates the
+    /// list everywhere on this device.
+    @discardableResult
+    public func rename(_ listId: String, from expected: String, to name: String) async throws -> SharedList {
+        if let problem = SharedListRules.nameProblem(name) { throw WorkspaceError(problem) }
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let current = try await api.sharedList(listId)
+        guard current.string("id") == listId else { throw APIError.network("Not the shared-list API.") }
+        storeListRow(listId, current)
+        let now = current.string("name") ?? ""
+        if now != expected, now != clean { throw SharedRenameConflict(current: now) }
+        let renamed = try await api.renameSharedList(listId, name: clean)
+        storeListRow(listId, renamed)
+        return SharedList(json: renamed)
+    }
+
+    /// Lays the server's list fields (name, role, mode, member count, muted) over the cached row and detail.
+    func storeListRow(_ listId: String, _ json: JSONObject) {
+        var d = doc()
+        var row = json
+        row["members"] = nil
+        if let i = d.lists.firstIndex(where: { $0.object?.string("id") == listId }) {
+            var merged = d.lists[i].object ?? [:]
+            for (k, v) in row { merged[k] = v }
+            d.lists[i] = .object(merged)
+        } else {
+            d.lists.append(.object(row))
+        }
+        if var c = d.cache[listId], var detail = c.detail.object {
+            for (k, v) in row { detail[k] = v }
+            if let members = json["members"] { detail["members"] = members }
+            c.detail = .object(detail)
+            d.cache[listId] = c
+        }
+        save(d)
+    }
+
+    /// The list's newest events (owners and editors allowed to see progress); read-only, needs a connection.
+    public func activity(_ listId: String) async throws -> [SharedActivity] {
+        let r = try await api.sharedActivity(listId)
+        guard let items = r.array("activity") else { throw APIError.network("Not the shared-list API.") }
+        offline = false
+        return items.compactMap(\.object).enumerated().map { SharedActivity(json: $1, index: $0) }
+    }
+
     /// Replaces a task's instructions when its version is current. On a conflict the current task replaces the cached
     /// one, and the error is thrown so nothing is overwritten silently.
     public func updateTask(_ listId: String, task: SharedTask, content: JSONObject, assignee: String?) async throws {

@@ -187,6 +187,171 @@ struct SharedListsTests {
         #expect(after.tasks.first?.title == "Oat milk" && after.tasks.first?.version == 2)
     }
 
+    // MARK: Rename (owner) and activity
+
+    @Test func renamingShowsTheServersNameEverywhere() async throws {
+        let s = FakeSharedServer()
+        Self.serveList(s, tasks: [Self.task("t1", "Milk", seq: 1)])
+        s.on("PATCH", "/v1/shared-lists/\(Self.listId)") { _, b in (200, Self.listJSON(name: b.string("name") ?? "")) }
+        let (repo, _, _) = try Self.make(s)
+        _ = try await repo.refreshLists()
+        _ = try await repo.refresh(Self.listId)
+        let renamed = try await repo.rename(Self.listId, from: "Groceries", to: "  Market  ")
+        #expect(renamed.name == "Market")
+        let patch = try #require(s.requests.last { $0.method == "PATCH" })
+        #expect(patch.path == "/v1/shared-lists/\(Self.listId)" && patch.body == ["name": "Market"] && patch.tenant == nil)
+        #expect(await repo.cachedLists().map(\.name) == ["Market"]) // the navigation
+        let copy = try #require(await repo.cached(Self.listId))
+        #expect(copy.list.name == "Market" && copy.detail.members.count == 2 && copy.tasks.map(\.title) == ["Milk"]) // the list screen
+    }
+
+    @Test func renameIsCheckedLikeTheServerBeforeAnythingIsSent() async throws {
+        #expect(SharedListRules.nameProblem("") == "Enter a name.")
+        #expect(SharedListRules.nameProblem("   ") == "Enter a name.")
+        #expect(SharedListRules.nameProblem("Two\nlines") == "Keep the name on one line.")
+        #expect(SharedListRules.nameProblem(String(repeating: "a", count: 100)) == nil)
+        #expect(SharedListRules.nameProblem(" " + String(repeating: "a", count: 100) + " ") == nil) // trimmed first
+        #expect(SharedListRules.nameProblem(String(repeating: "a", count: 101)) == "Use at most 100 characters (this one has 101).")
+        #expect(SharedListRules.nameProblem(String(repeating: "👩‍👩‍👧", count: 30)) != nil) // the server counts code points
+        let s = FakeSharedServer()
+        Self.serveList(s, tasks: [])
+        let (repo, _, _) = try Self.make(s)
+        do { try await repo.rename(Self.listId, from: "Groceries", to: " "); Issue.record("an empty name was sent") }
+        catch { #expect(SharedListRules.message(for: error) == "Enter a name.") }
+        #expect(s.requests.isEmpty)
+        // A refusal the server still makes (its own rule) is said with its message.
+        s.on("PATCH", "/v1/shared-lists/\(Self.listId)", status: 422, FakeSharedServer.error("VALIDATION_FAILED", "name must be 1 to 100 characters on one line"))
+        do { try await repo.rename(Self.listId, from: "Groceries", to: "Market"); Issue.record("accepted") }
+        catch { #expect(SharedListRules.message(for: error) == "name must be 1 to 100 characters on one line") }
+    }
+
+    @Test func onlyTheOwnerRenamesAndARefusalChangesNothing() async throws {
+        #expect(SharedListRules.canRename(SharedList(json: Self.listJSON(role: "owner"))))
+        for role in ["editor", "participant", "viewer"] { #expect(!SharedListRules.canRename(SharedList(json: Self.listJSON(role: role)))) }
+        let s = FakeSharedServer()
+        Self.serveList(s, role: "owner", tasks: [])
+        let (repo, _, _) = try Self.make(s)
+        _ = try await repo.refreshLists()
+        _ = try await repo.refresh(Self.listId)
+        // The role changed on the server since this device last looked: 403, said plainly, nothing renamed.
+        s.on("PATCH", "/v1/shared-lists/\(Self.listId)", status: 403, FakeSharedServer.error("FORBIDDEN"))
+        do { try await repo.rename(Self.listId, from: "Groceries", to: "Market"); Issue.record("renamed") }
+        catch { #expect(SharedListRules.message(for: error) == "Your role in this list does not allow this.") }
+        #expect(await repo.cachedLists().map(\.name) == ["Groceries"])
+        // The list is gone: 404.
+        s.on("GET", "/v1/shared-lists/\(Self.listId)", status: 404, FakeSharedServer.error("NOT_FOUND"))
+        do { try await repo.rename(Self.listId, from: "Groceries", to: "Market"); Issue.record("renamed") }
+        catch { #expect(SharedListRules.message(for: error) == "This list or task is no longer available to you.") }
+        // Offline: renaming needs a connection.
+        s.offline = true
+        do { try await repo.rename(Self.listId, from: "Groceries", to: "Market"); Issue.record("renamed") }
+        catch { #expect(SharedListRules.message(for: error) == "This needs a connection. Try again when you're online.") }
+    }
+
+    @Test func aRenameSomeoneElseMadeIsNeverOverwritten() async throws {
+        let s = FakeSharedServer()
+        Self.serveList(s, tasks: [])
+        let (repo, _, _) = try Self.make(s)
+        _ = try await repo.refreshLists()
+        _ = try await repo.refresh(Self.listId)
+        var current = Self.detailJSON()
+        current["name"] = "Weekly shop" // renamed on another device meanwhile
+        s.on("GET", "/v1/shared-lists/\(Self.listId)", current)
+        s.on("PATCH", "/v1/shared-lists/\(Self.listId)") { _, b in (200, Self.listJSON(name: b.string("name") ?? "")) }
+        do {
+            try await repo.rename(Self.listId, from: "Groceries", to: "Market")
+            Issue.record("overwrote a newer name")
+        } catch {
+            #expect((error as? SharedRenameConflict)?.current == "Weekly shop")
+            #expect(SharedListRules.message(for: error).hasPrefix("Someone renamed this list to “Weekly shop” meanwhile."))
+        }
+        #expect(s.count("PATCH", "/v1/shared-lists/\(Self.listId)") == 0)
+        #expect(await repo.cachedLists().map(\.name) == ["Weekly shop"]) // their name shows here now
+        #expect(await repo.cached(Self.listId)?.list.name == "Weekly shop")
+        // Starting again from the current name works; choosing the same name as theirs is not a conflict either.
+        #expect(try await repo.rename(Self.listId, from: "Weekly shop", to: "Market").name == "Market")
+        s.on("GET", "/v1/shared-lists/\(Self.listId)", current)
+        #expect(try await repo.rename(Self.listId, from: "Groceries", to: "Weekly shop").name == "Weekly shop")
+        // A conflict answer from the server is said in plain language too.
+        s.on("PATCH", "/v1/shared-lists/\(Self.listId)", status: 409, FakeSharedServer.error("VERSION_CONFLICT"))
+        await #expect(throws: APIError.self) { try await repo.rename(Self.listId, from: "Weekly shop", to: "Market") }
+    }
+
+    @Test func activityIsReadInPlainLanguage() async throws {
+        let s = FakeSharedServer()
+        let former = "33333333-3333-4333-8333-333333333333"
+        s.on("GET", "/v1/shared-lists/\(Self.listId)/activity", ["activity": [
+            ["kind": "task.state_completed", "at": "2026-12-14T09:30:00Z", "actor_user_id": .string(Self.other), "task_id": "t1"],
+            ["kind": "list.renamed", "at": "2026-12-14T09:00:00Z", "actor_user_id": .string(Self.me)],
+            ["kind": "member.role_changed", "at": "2026-12-13T18:00:00Z", "actor_user_id": .string(Self.me), "target_user_id": .string(Self.other)],
+            ["kind": "member.removed", "at": "2026-12-13T17:00:00Z", "actor_user_id": .string(Self.me), "target_user_id": .string(former)],
+            ["kind": "task.assigned", "at": "2026-12-13T16:00:00Z", "actor_user_id": .string(Self.me), "task_id": "t1", "target_user_id": .string(Self.me)],
+            ["kind": "task.deleted", "at": "2026-12-13T15:00:00Z", "actor_user_id": .string(former), "task_id": "gone"],
+            ["kind": "task.recurred", "at": "2026-12-13T14:00:00Z", "actor_user_id": "", "task_id": "t1"],
+            ["kind": "assignment.reopened", "at": "2026-12-13T13:00:00Z", "actor_user_id": .string(Self.me), "task_id": "t1", "target_user_id": .string(Self.other)],
+            ["kind": "comment.submission", "at": "2026-12-13T12:00:00Z", "actor_user_id": .string(Self.other), "task_id": "t1"],
+            ["kind": "poll.voted", "at": "2026-12-13T11:00:00Z", "actor_user_id": .string(Self.other), "task_id": "t1"], // a kind this app doesn't know
+            ["kind": "space.moved", "at": "bad date", "actor_user_id": .string(Self.other)],
+        ]])
+        let (repo, _, _) = try Self.make(s)
+        let events = try await repo.activity(Self.listId)
+        let req = try #require(s.requests.last)
+        #expect(req.method == "GET" && req.path == "/v1/shared-lists/\(Self.listId)/activity" && req.query == nil && req.tenant == nil)
+        let people = [Self.me: "you", Self.other: "b***@example.invalid"]
+        let tasks = ["t1": "Milk"]
+        #expect(events.map { $0.sentence(people: people, tasks: tasks) } == [
+            "b***@example.invalid completed “Milk”",
+            "You renamed the list",
+            "You changed b***@example.invalid's role",
+            "You removed a former member from the list",
+            "You assigned “Milk” to you",
+            "A former member deleted a task",
+            "“Milk” repeats: the next one was added",
+            "You asked b***@example.invalid for corrections on “Milk”",
+            "b***@example.invalid added a submission note to “Milk”",
+            "b***@example.invalid changed “Milk”",
+            "b***@example.invalid changed the list",
+        ])
+        #expect(events.first?.at == Instant.parse("2026-12-14T09:30:00Z"))
+        #expect(events.last?.at == nil)
+        #expect(Set(events.map(\.id)).count == events.count)
+        #expect(SharedActivity(json: ["kind": "member.role_changed", "actor_user_id": .string(Self.other), "target_user_id": .string(Self.me)])
+            .sentence(people: people, tasks: tasks) == "b***@example.invalid changed your role")
+        #expect(SharedActivity(json: ["kind": "task.assigned", "actor_user_id": .string(Self.me), "task_id": "t1"])
+            .sentence(people: people, tasks: tasks) == "You unassigned “Milk”")
+    }
+
+    @Test func activityIsOnePageNewestFirstAndItsErrorsAreSaidPlainly() async throws {
+        // The contract has no cursor for the activity: one answer with the newest events (the server sends at most 200).
+        let s = FakeSharedServer()
+        let page: [JSONValue] = (0..<200).map { i in .object(["kind": "task.created", "at": .string(Instant.format(Date(timeIntervalSince1970: 1_800_000_000 - Double(i) * 60))),
+                                                                "actor_user_id": .string(Self.me), "task_id": .string("t\(i)")]) }
+        s.on("GET", "/v1/shared-lists/\(Self.listId)/activity", ["activity": .array(page)])
+        let (repo, _, _) = try Self.make(s)
+        let events = try await repo.activity(Self.listId)
+        #expect(events.count == 200 && events.map(\.taskId).prefix(2) == ["t0", "t1"])
+        #expect(zip(events, events.dropFirst()).allSatisfy { ($0.at ?? .distantPast) >= ($1.at ?? .distantPast) })
+        #expect(s.count("GET", "/v1/shared-lists/\(Self.listId)/activity") == 1) // one request, no cursor
+        // Empty list.
+        s.on("GET", "/v1/shared-lists/\(Self.listId)/activity", ["activity": []])
+        #expect(try await repo.activity(Self.listId).isEmpty)
+        // Participants, viewers and editors without progress access are refused by the server.
+        #expect(!SharedListRules.canSeeActivity(SharedList(json: Self.listJSON(role: "participant"))))
+        var editor = SharedList(json: Self.listJSON(role: "editor"))
+        #expect(!SharedListRules.canSeeActivity(editor))
+        editor.canViewProgress = true
+        #expect(SharedListRules.canSeeActivity(editor) && SharedListRules.canSeeActivity(SharedList(json: Self.listJSON(role: "owner"))))
+        s.on("GET", "/v1/shared-lists/\(Self.listId)/activity", status: 403, FakeSharedServer.error("FORBIDDEN"))
+        do { _ = try await repo.activity(Self.listId); Issue.record("read") }
+        catch { #expect(SharedListRules.message(for: error) == "Your role in this list does not allow this.") }
+        s.on("GET", "/v1/shared-lists/\(Self.listId)/activity", ["unexpected": true]) // not the server's answer
+        do { _ = try await repo.activity(Self.listId); Issue.record("read") }
+        catch { #expect(SharedListRules.message(for: error) == "This needs a connection. Try again when you're online.") }
+        s.offline = true
+        do { _ = try await repo.activity(Self.listId); Issue.record("read") }
+        catch { #expect(SharedListRules.message(for: error) == "This needs a connection. Try again when you're online.") }
+    }
+
     // MARK: Offline copy
 
     @Test func theCopyOpensOfflineAndQueuedChangesReplayInOrder() async throws {

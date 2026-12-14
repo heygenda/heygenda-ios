@@ -220,6 +220,12 @@ public struct SharedProgress: Hashable, Sendable {
     public var fraction: Double { total == 0 ? 0 : Double(completed) / Double(total) }
 }
 
+/// The list's name changed on the server since the rename started (someone else renamed it); nothing was sent.
+public struct SharedRenameConflict: Error, Sendable {
+    public let current: String
+    public init(current: String) { self.current = current }
+}
+
 public struct SharedInvitePreview: Hashable, Sendable {
     public let listName: String
     public let mode: SharedMode
@@ -233,6 +239,76 @@ public struct SharedInvitePreview: Hashable, Sendable {
         role = SharedRole(rawValue: o.string("role") ?? "") ?? .participant
         invitedBy = o.string("invited_by") ?? ""
         expiresAt = Instant.parse(o.string("expires_at"))
+    }
+}
+
+/// One event of a list's activity (`GET /v1/shared-lists/{id}/activity`): who did what, when. The server sends no task
+/// text and no names, only ids; the screen names people from the list's members and tasks from this device's copy.
+public struct SharedActivity: Hashable, Sendable, Identifiable {
+    public let kind: String
+    public let at: Date?
+    public let actorUserId: String
+    public let taskId: String?
+    public let targetUserId: String?
+    /// Position in the server's answer (newest first): events have no id of their own.
+    public let index: Int
+    public var id: Int { index }
+
+    public init(json o: JSONObject, index: Int = 0) {
+        kind = o.string("kind") ?? ""
+        at = Instant.parse(o.string("at"))
+        actorUserId = o.string("actor_user_id") ?? ""
+        taskId = o.string("task_id").flatMap { $0.isEmpty ? nil : $0 }
+        targetUserId = o.string("target_user_id").flatMap { $0.isEmpty ? nil : $0 }
+        self.index = index
+    }
+
+    /// The event in plain language, for example “You completed “Milk””. `people`: user id to label ("you", an email,
+    /// a redacted email); `tasks`: task id to title. Someone no longer in the list is "A former member"; a task this
+    /// device does not know is "a task"; kinds this app does not know yet are said generically.
+    public func sentence(people: [String: String], tasks: [String: String]) -> String {
+        func person(_ id: String?) -> String {
+            guard let id, !id.isEmpty else { return "Someone" }
+            guard let label = people[id], !label.isEmpty else { return "A former member" }
+            return label == "you" ? "You" : label
+        }
+        func object(_ id: String?) -> String { // a person as the object of the sentence
+            let p = person(id)
+            return p == "You" ? "you" : p == "A former member" ? "a former member" : p == "Someone" ? "someone" : p
+        }
+        func possessive(_ id: String?) -> String {
+            let p = object(id)
+            return p == "you" ? "your" : p + "'s"
+        }
+        let who = person(actorUserId)
+        let target = object(targetUserId)
+        let task = taskId.flatMap { tasks[$0] }.map { "“\($0)”" } ?? "a task"
+        switch kind {
+        case "list.created": return "\(who) created the list"
+        case "list.renamed": return "\(who) renamed the list"
+        case "list.transferred": return "\(who) made \(target) the owner"
+        case "invite.sent": return "\(who) sent an invitation"
+        case "invite.revoked": return "\(who) revoked an invitation"
+        case "member.joined": return "\(who) joined the list"
+        case "member.left": return "\(who) left the list"
+        case "member.removed": return "\(who) removed \(target) from the list"
+        case "member.role_changed": return "\(who) changed \(possessive(targetUserId)) role"
+        case "task.created": return "\(who) added \(task)"
+        case "task.updated": return "\(who) edited \(task)"
+        case "task.assigned": return targetUserId == nil ? "\(who) unassigned \(task)" : "\(who) assigned \(task) to \(target)"
+        case "task.deleted": return "\(who) deleted \(task)"
+        case "task.published": return "\(who) gave \(task) to \(target)"
+        case "task.recurred": return "\(task.prefix(1).uppercased() + task.dropFirst()) repeats: the next one was added"
+        case "task.state_completed", "assignment.state_completed": return "\(who) completed \(task)"
+        case "task.state_in_progress", "assignment.state_in_progress": return "\(who) started \(task)"
+        case "task.state_not_started", "assignment.state_not_started": return "\(who) marked \(task) as not started"
+        case "assignment.reopened": return "\(who) asked \(target) for corrections on \(task)"
+        case "comment.comment": return "\(who) commented on \(task)"
+        case "comment.submission": return "\(who) added a submission note to \(task)"
+        case "comment.correction": return "\(who) wrote what to correct on \(task)"
+        case "comment.deleted": return "\(who) deleted a comment on \(task)"
+        default: return taskId == nil ? "\(who) changed the list" : "\(who) changed \(task)"
+        }
     }
 }
 
@@ -267,6 +343,25 @@ public struct SharedNotificationPrefs: Hashable, Sendable {
 /// What a person may do in a list (§3.2), as the screen shows it. The server checks again on every request.
 public enum SharedListRules {
     public static func canEdit(_ role: SharedRole) -> Bool { role == .owner || role == .editor }
+
+    /// Only the owner renames the list (PATCH /v1/shared-lists/{id}, “Rename (owner)”).
+    public static func canRename(_ list: SharedList) -> Bool { list.role == .owner }
+
+    /// The activity is for owners and editors the owner allowed to see everyone's progress (others get 403).
+    public static func canSeeActivity(_ list: SharedList) -> Bool { seesAll(list) }
+
+    /// The server's name rule: 1 to 100 characters after trimming, on one line. Nil when the name is fine,
+    /// otherwise what to say under the field.
+    public static func nameProblem(_ raw: String) -> String? {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if name.isEmpty { return "Enter a name." }
+        if name.contains(where: { $0 == "\n" || $0 == "\r" || $0 == "\r\n" }) { return "Keep the name on one line." }
+        let length = name.unicodeScalars.count // the server counts code points
+        if length > maxNameLength { return "Use at most \(maxNameLength) characters (this one has \(length))." }
+        return nil
+    }
+
+    public static let maxNameLength = 100
 
     /// Owners and editors the owner allowed see every participant's progress and thread in individual lists.
     public static func seesAll(_ list: SharedList) -> Bool { list.role == .owner || (list.role == .editor && list.canViewProgress) }
@@ -337,6 +432,10 @@ public enum SharedListRules {
 
     /// What to tell the person about a failed shared-list request (stable codes, never raw server text for the common ones).
     public static func message(for error: Error) -> String {
+        if let c = error as? SharedRenameConflict {
+            return "Someone renamed this list to “\(c.current)” meanwhile. Check the name and save again if you still want to change it."
+        }
+        if let w = error as? WorkspaceError { return w.message }
         guard let e = error as? APIError else { return "Something went wrong. Try again." }
         if e.isNetwork { return "This needs a connection. Try again when you're online." }
         switch e.code {
@@ -396,6 +495,9 @@ public extension APIClient {
     func renameSharedList(_ id: String, name: String) async throws -> JSONObject {
         try await call("PATCH", APIClient.sharedPath(id), body: ["name": .string(name)])
     }
+
+    /// The newest events (at most the server's page, 200), newest first. The contract has no cursor for older ones.
+    func sharedActivity(_ id: String) async throws -> JSONObject { try await call("GET", APIClient.sharedPath(id, "/activity")) }
 
     func sharedTasks(_ id: String, after: Int64) async throws -> JSONObject { try await call("GET", APIClient.sharedPath(id, "/tasks?after=\(after)")) }
     func sharedProgress(_ id: String) async throws -> JSONObject { try await call("GET", APIClient.sharedPath(id, "/progress")) }

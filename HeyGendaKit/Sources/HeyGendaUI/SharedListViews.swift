@@ -47,6 +47,8 @@ public struct SharedListScreen: View {
     @State private var showPeople = false
     @State private var leaving: SharedList?
     @State private var deleting = false
+    @State private var renaming = false
+    @State private var showActivity = false
 
     public init(listId: String, compact: Bool) { self.listId = listId; self.compact = compact }
 
@@ -98,6 +100,14 @@ public struct SharedListScreen: View {
                     SharedPeopleSheet(listId: listId)
                         .environment(model).environment(\.palette, p).preferredColorScheme(model.theme.colorScheme)
                 }
+                .sheet(isPresented: $renaming) {
+                    SharedRenameSheet(list: list)
+                        .environment(model).environment(\.palette, p).preferredColorScheme(model.theme.colorScheme)
+                }
+                .sheet(isPresented: $showActivity) {
+                    SharedActivitySheet(listId: listId)
+                        .environment(model).environment(\.palette, p).preferredColorScheme(model.theme.colorScheme)
+                }
                 .sharedLeaveDialog($leaving) { _ in }
                 .confirmationDialog("Delete “\(list.name)” for everyone? This can't be undone.", isPresented: $deleting, titleVisibility: .visible) {
                     Button("Delete shared list", role: .destructive) { Task { _ = await model.shared.delete(list) } }
@@ -127,6 +137,12 @@ public struct SharedListScreen: View {
                     .accessibilityIdentifier("shared-people")
                 Menu {
                     Button("People and invitations…") { showPeople = true }
+                    if SharedListRules.canRename(list) {
+                        Button("Rename…") { renaming = true }.accessibilityIdentifier("shared-list-rename")
+                    }
+                    if SharedListRules.canSeeActivity(list) {
+                        Button("Activity") { showActivity = true }.accessibilityIdentifier("shared-list-activity")
+                    }
                     Button(list.muted ? "Email me about this list" : "Mute emails for this list") { Task { await model.shared.setMuted(list.id, !list.muted) } }
                     Button("Refresh") { Task { await model.shared.refresh(list.id) } }
                     Divider()
@@ -616,6 +632,127 @@ struct SharedPeopleSheet: View {
                 .fixedSize()
                 .accessibilityLabel("Manage \(m.label)")
             }
+        }
+    }
+}
+
+// MARK: - Rename and activity
+
+/// Rename the list (owner). Same rule as the server: 1 to 100 characters on one line. Needs a connection.
+struct SharedRenameSheet: View {
+    @Environment(\.palette) var p
+    @Environment(AppModel.self) var model
+    @Environment(\.dismiss) var dismiss
+    let list: SharedList
+    @State private var name = ""
+    /// The name the person started from; after a conflict, the name someone else chose.
+    @State private var base = ""
+    @State private var saving = false
+
+    var body: some View {
+        let problem = SharedListRules.nameProblem(name)
+        let unchanged = name.trimmingCharacters(in: .whitespacesAndNewlines) == base
+        SharedSheetFrame("Rename list") {
+            Form {
+                Section {
+                    TextField("Name", text: $name).accessibilityIdentifier("shared-rename-name")
+                        .onSubmit { if problem == nil, !unchanged { save() } }
+                    if let problem {
+                        Text(problem).font(.caption).foregroundStyle(p.danger).accessibilityIdentifier("shared-rename-problem")
+                    }
+                } footer: {
+                    Text(model.shared.offline ? "Renaming needs a connection. You're offline; try again when you're online."
+                         : "Everyone in the list sees the new name. Renaming needs a connection.")
+                }
+                Section {
+                    Button("Save") { save() }
+                        .disabled(saving || problem != nil || unchanged)
+                        .accessibilityIdentifier("shared-rename-save")
+                }
+            }
+            .formStyle(.grouped)
+            .onAppear { name = list.name; base = list.name }
+        }
+    }
+
+    func save() {
+        Task {
+            saving = true
+            if await model.shared.rename(list, from: base, to: name) {
+                dismiss()
+            } else if let current = model.shared.list(list.id)?.name, current != base {
+                base = current // someone renamed it meanwhile: start again from their name
+                name = current
+            }
+            saving = false
+        }
+    }
+}
+
+/// The list's recent activity (owners and editors allowed to see everyone's progress), read-only, newest first, in
+/// this device's time zone. People and tasks are named from this device's copy; the server sends no task text.
+struct SharedActivitySheet: View {
+    @Environment(\.palette) var p
+    @Environment(AppModel.self) var model
+    let listId: String
+    @State private var events: [SharedActivity]?
+    @State private var problem: String?
+    @State private var loading = false
+
+    var body: some View {
+        SharedSheetFrame("Activity") {
+            Form {
+                if let problem {
+                    Section {
+                        Text(problem).foregroundStyle(p.text).accessibilityIdentifier("shared-activity-problem")
+                        Button("Try again") { Task { await load() } }
+                    }
+                } else if let events {
+                    if events.isEmpty {
+                        Section { Text("Nothing has happened in this list yet.").foregroundStyle(p.muted) }
+                    } else {
+                        Section {
+                            ForEach(events) { e in row(e) }
+                        } footer: {
+                            Text(events.count >= 200 ? "The latest 200 events. Older ones are not shown." : "Who did what, newest first. Task text is never part of the activity.")
+                        }
+                    }
+                } else {
+                    Section { ProgressView() }
+                }
+            }
+            .formStyle(.grouped)
+            .task { await load() }
+            .refreshable { await load() }
+        }
+    }
+
+    func row(_ e: SharedActivity) -> some View {
+        let copy = model.shared.copies[listId]
+        var people: [String: String] = [:]
+        for m in copy?.detail.members ?? [] { people[m.userId] = m.label }
+        var titles: [String: String] = [:]
+        for t in copy?.tasks ?? [] where !t.title.isEmpty { titles[t.id] = t.title }
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(e.sentence(people: people, tasks: titles)).foregroundStyle(p.text)
+            if let at = e.at { Text(when(at)).font(.caption).foregroundStyle(p.muted) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    func when(_ at: Date) -> String {
+        Format.relativeDay(CalendarDate(at, in: model.zone), today: model.today) + ", " + Format.time(at, zone: model.zone)
+    }
+
+    func load() async {
+        guard let list = model.shared.list(listId), !loading else { return }
+        loading = true
+        defer { loading = false }
+        do {
+            events = try await model.shared.activity(list)
+            problem = nil
+        } catch {
+            problem = SharedListRules.message(for: error)
         }
     }
 }

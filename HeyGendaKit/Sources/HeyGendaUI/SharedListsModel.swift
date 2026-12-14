@@ -184,6 +184,28 @@ public final class SharedListsModel {
         return created
     }
 
+    /// Renames the list (owner, online). On success the new name shows in the navigation and on the list at once;
+    /// when someone renamed it meanwhile, their name is shown and nothing is overwritten.
+    /// `from`: the name the person started editing (defaults to the list's name on this device).
+    public func rename(_ list: SharedList, from base: String? = nil, to name: String) async -> Bool {
+        var renamed: SharedList?
+        await run { renamed = try await $0.rename(list.id, from: base ?? list.name, to: name) }
+        if let r = repo() {
+            lists = await r.cachedLists()
+            if copies[list.id] != nil { copies[list.id] = await r.cached(list.id) }
+        }
+        if let renamed { show("Renamed to “\(renamed.name)”.") }
+        return renamed != nil
+    }
+
+    /// The list's newest events (owners and editors allowed to see progress). Throws when offline or refused; the
+    /// screen says why with ``SharedListRules/message(for:)``.
+    public func activity(_ list: SharedList) async throws -> [SharedActivity] {
+        guard let r = repo() else { throw WorkspaceError("Sign in again to use shared lists.") }
+        guard await ensureEndpoints() else { throw APIError.network() }
+        return try await r.activity(list.id)
+    }
+
     public func updateTask(_ list: SharedList, _ task: SharedTask, content: JSONObject, assignee: String?) async -> Bool {
         let ok = await run { try await $0.updateTask(list.id, task: task, content: content, assignee: assignee) }
         if let r = repo() { copies[list.id] = await r.cached(list.id) }

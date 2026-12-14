@@ -92,7 +92,8 @@ struct DevServerIntegrationTests {
     }
 
     /// Shared lists (AL1-SPEC-0010 §3) between two disposable accounts: invite, preview, join, tick, comment, offline
-    /// copy with a queued tick, an edit conflict, roles, mute, email preferences, leave and delete.
+    /// copy with a queued tick, an edit conflict, rename (owner only, no silent overwrite), activity (owner only), roles,
+    /// mute, email preferences, leave and delete.
     @Test func sharedListsBetweenTwoAccounts() async throws {
         func signIn(_ email: String) async throws -> (APIClient, SharedListsRepository) {
             let api = APIClient(baseURLs: [base], secrets: MemorySecrets(), platform: "macos")
@@ -151,6 +152,34 @@ struct DevServerIntegrationTests {
         try await owner.updateTask(list.id, task: milk, content: ["title": "Whole milk"], assignee: nil)
         await #expect(throws: APIError.self) { try await owner.updateTask(list.id, task: milk, content: ["title": "Oat milk"], assignee: nil) }
         #expect(await owner.cached(list.id)?.tasks.first { $0.id == milk.id }?.title == "Whole milk")
+
+        // The owner renames the list; the guest sees the new name. A participant may not rename (403), and a rename
+        // started from an old name does not overwrite the newer one.
+        let renamed = try await owner.rename(list.id, from: list.name, to: "Market \(suffix)")
+        #expect(renamed.name == "Market \(suffix)")
+        #expect(await owner.cachedLists().first { $0.id == list.id }?.name == "Market \(suffix)")
+        #expect(try await guest.refreshLists().first { $0.id == list.id }?.name == "Market \(suffix)")
+        #expect(try await guest.refresh(list.id)?.list.name == "Market \(suffix)")
+        do { try await guest.rename(list.id, from: "Market \(suffix)", to: "Mine"); Issue.record("a participant renamed the list") }
+        catch { #expect(SharedListRules.message(for: error) == "Your role in this list does not allow this.") }
+        await #expect(throws: SharedRenameConflict.self) { try await owner.rename(list.id, from: list.name, to: "Stale \(suffix)") }
+
+        // Activity: the owner reads who did what, newest first; a participant is refused.
+        let activity = try await owner.activity(list.id)
+        let kinds = activity.map(\.kind)
+        #expect(kinds.first == "list.renamed")
+        for kind in ["list.created", "invite.sent", "member.joined", "task.created", "task.state_completed", "comment.comment", "task.updated"] {
+            #expect(kinds.contains(kind), "\(kind) missing in \(kinds)")
+        }
+        let ownerNow = try #require(await owner.cached(list.id))
+        let people = Dictionary(ownerNow.detail.members.map { ($0.userId, $0.label) }, uniquingKeysWith: { a, _ in a })
+        let titles = Dictionary(ownerNow.tasks.map { ($0.id, $0.title) }, uniquingKeysWith: { a, _ in a })
+        let sentences = activity.map { $0.sentence(people: people, tasks: titles) }
+        #expect(sentences.first == "You renamed the list")
+        #expect(sentences.contains("\(guestEmail) completed “Whole milk”"), "\(sentences)")
+        #expect(sentences.contains("\(guestEmail) joined the list"), "\(sentences)")
+        do { _ = try await guest.activity(list.id); Issue.record("a participant read the activity") }
+        catch { #expect(SharedListRules.message(for: error) == "Your role in this list does not allow this.") }
 
         // Offline on the guest: the copy opens and a tick waits, then replays.
         guestApi.baseURLs = [URL(string: "http://127.0.0.1:9")!]
