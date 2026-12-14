@@ -49,6 +49,13 @@ when they differ. Change it there and run `scripts/sync-kit.sh`.
 [heygenda-windows](https://github.com/todelora/windows) · [heygenda-backend](https://github.com/todelora/backend) (API and contract) ·
 [heygenda-www](https://github.com/todelora/www)
 
+## Contributing and security
+
+Build, test and commit rules: [CONTRIBUTING.md](CONTRIBUTING.md) (bug reports and suggestions are welcome as issues;
+outside pull requests are not accepted at the moment). Report vulnerabilities privately: [SECURITY.md](SECURITY.md).
+The App Store listing draft for both Apple apps is kept in todelora/macos
+([docs/store/LISTING.md](https://github.com/todelora/macos/blob/main/docs/store/LISTING.md)).
+
 ## License
 
 [MIT](LICENSE)

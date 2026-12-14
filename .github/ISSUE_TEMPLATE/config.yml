@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: General feedback about Todelora
+    url: https://github.com/todelora/www/issues/new/choose
+    about: Ideas and questions about Todelora as a whole. The apps' "Send feedback" link (Settings → About) opens the same page.
+  - name: Report a security vulnerability
+    url: https://github.com/todelora/ios/security/policy
+    about: Please report security problems privately, never in a public issue.
