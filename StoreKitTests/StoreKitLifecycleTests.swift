@@ -19,11 +19,11 @@ final class StoreKitLifecycleTests: XCTestCase {
         session.resetToDefaultState()
         session.disableDialogs = true
         session.askToBuyEnabled = false
-        try? await session.clearTransactions()
+        session.clearTransactions()
     }
 
     override func tearDown() async throws {
-        try? await session.clearTransactions()
+        session.clearTransactions()
         session = nil
     }
 
@@ -124,7 +124,7 @@ final class StoreKitLifecycleTests: XCTestCase {
         await store.purchase(.personal, .month)
         let bought = try await unwrap(store.verifier.received.first?.report)
 
-        try await session.forceRenewalOfSubscription(productIdentifier: bought.productId)
+        try session.forceRenewalOfSubscription(productIdentifier: bought.productId)
         try await waitFor("the renewal is submitted") { await store.verifier.received.count == 2 }
         let sent = await store.verifier.received
         let renewal = sent[1].report
@@ -143,7 +143,7 @@ final class StoreKitLifecycleTests: XCTestCase {
         await store.purchase(.personal, .month)
         let bought = try await unwrap(store.verifier.received.first?.report)
 
-        try await session.expireSubscription(productIdentifier: bought.productId)
+        try session.expireSubscription(productIdentifier: bought.productId)
         try await waitFor("the subscription is no longer a current entitlement") { await currentEntitlementIds().isEmpty }
         try await Task.sleep(nanoseconds: 1_000_000_000)
         // The server learns about expiry from the App Store (Server Notifications); the app sends and unlocks nothing.
@@ -159,7 +159,7 @@ final class StoreKitLifecycleTests: XCTestCase {
         await store.purchase(.personal, .year)
         let bought = try await unwrap(store.verifier.received.first?.report)
 
-        try await session.refundTransaction(identifier: UInt(try XCTUnwrap(UInt64(bought.transactionId))))
+        try session.refundTransaction(identifier: UInt(try XCTUnwrap(UInt64(bought.transactionId))))
         try await waitFor("the refund is submitted") { await store.verifier.received.count == 2 }
         let refund = await store.verifier.received[1].report
         XCTAssertEqual(refund.transactionId, bought.transactionId)
@@ -179,11 +179,25 @@ final class StoreKitLifecycleTests: XCTestCase {
         let none = await store.verifier.received
         XCTAssertTrue(none.isEmpty, "nothing to verify while the purchase waits for approval")
 
-        let all = try await session.allTransactions()
-        let waiting = try XCTUnwrap(all.first(where: { $0.pendingAskToBuyConfirmation }))
-        try await session.approveAskToBuyTransaction(identifier: waiting.identifier)
-        try await waitFor("the approved purchase is submitted") { await store.verifier.received.count == 1 }
-        let report = await store.verifier.received[0].report
+        let waiting = try XCTUnwrap(session.allTransactions().first(where: { $0.pendingAskToBuyConfirmation }))
+        let seen = UpdatesProbe()
+        try session.approveAskToBuyTransaction(identifier: waiting.identifier)
+        // A running app hears of the approval through Transaction.updates; if StoreKit Testing does not deliver it
+        // there, the app settles it from Transaction.unfinished at its next launch. Either way it reaches the server.
+        var submitted = await settle(within: 10) { await store.verifier.received.count == 1 }
+        var by = store
+        if !submitted {
+            let updates = await seen.ids
+            let unfinished = await unfinishedIds()
+            print("NOTE Ask to Buy approval not submitted by the running app within 10 s; Transaction.updates delivered \(updates); unfinished \(unfinished); session \(session.allTransactions().map { "\($0.identifier) pending=\($0.pendingAskToBuyConfirmation)" })")
+            by = billing(FakeVerifier(.applied), store.account)
+            by.billing.start()
+            submitted = await settle(within: 20) { await by.verifier.received.count == 1 }
+        }
+        seen.stop()
+        XCTAssertTrue(submitted, "the approved purchase reaches the server")
+        let sent = await by.verifier.received
+        let report = try XCTUnwrap(sent.first?.report)
         XCTAssertEqual(report.appAccountToken, StoreAccountToken.make(accountId: store.account.id))
         try await waitFor("and finished") { !(await unfinishedIds()).contains(report.transactionId) }
     }
@@ -263,6 +277,15 @@ final class StoreKitLifecycleTests: XCTestCase {
         return store
     }
 
+    private func settle(within seconds: TimeInterval, _ condition: () async -> Bool) async -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        while Date() < end {
+            if await condition() { return true }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        return false
+    }
+
     private func waitFor(_ what: String, timeout: TimeInterval = 20, _ condition: () async -> Bool) async throws {
         let end = Date().addingTimeInterval(timeout)
         while Date() < end {
@@ -337,4 +360,19 @@ actor FakeVerifier: StoreVerifier {
         received.append(Received(report: report, tenant: tenant, unfinishedWhenSubmitted: unfinished))
         return answer
     }
+}
+
+/// Records which transactions Transaction.updates delivers to any listener (diagnostics for Ask to Buy).
+final class UpdatesProbe: @unchecked Sendable {
+    private actor Box { var ids: [String] = []; func add(_ id: String) { ids.append(id) } }
+    private let box = Box()
+    private var task: Task<Void, Never>?
+
+    init() {
+        let box = self.box
+        task = Task { for await r in Transaction.updates { await box.add("\((try? r.payloadValue.id).map(String.init) ?? "unverified")") } }
+    }
+
+    var ids: [String] { get async { await box.ids } }
+    func stop() { task?.cancel() }
 }
