@@ -1,7 +1,8 @@
 import Foundation
 
 /// The published plan catalog (`GET /v1/billing/plans`, public): the approved prices (D-026, AL1-SPEC-0023 §3 and
-/// AL1-SPEC-0010 §8) shown read only. Nothing can be bought in the app: no checkout, no store products (D-006).
+/// AL1-SPEC-0010 §8) shown read only. Annual first, monthly as the plain alternative, no savings wording (D-033); plans
+/// that cannot be bought yet are said to be "Not available yet" (AL1-SPEC-0028 V09/V10, D-045 free-first launch).
 public struct PlanCatalog: Sendable, Equatable {
     public struct Price: Sendable, Equatable {
         public let interval: String // "month" or "year"
@@ -14,8 +15,11 @@ public struct PlanCatalog: Sendable, Equatable {
         public let description: String
         public let currency: String
         public let priceStatus: String
-        /// Every recurring variant, monthly first, then annual. Empty for free plans.
+        /// Every recurring variant, annual first, then monthly (D-033). Empty for free plans.
         public let prices: [Price]
+        /// The server says this plan can be bought now (`checkout_available` on the plan; false for every paid plan
+        /// until payments open).
+        public let checkoutAvailable: Bool
         public var id: String { code }
 
         init(_ o: JSONObject, currency fallback: String) {
@@ -32,13 +36,21 @@ public struct PlanCatalog: Sendable, Equatable {
             if list.isEmpty, let c = o.int("price_cents"), c > 0, let i = o.string("interval"), ["month", "year"].contains(i) {
                 list = [Price(interval: i, cents: Int(c))]
             }
-            prices = list.sorted { ($0.interval == "month" ? 0 : 1) < ($1.interval == "month" ? 0 : 1) }
+            prices = list.sorted { ($0.interval == "year" ? 0 : 1) < ($1.interval == "year" ? 0 : 1) }
+            checkoutAvailable = o.bool("checkout_available") ?? false
         }
 
-        /// The price line: "Free", "€5 a month or €30 a year", or "Price not yet available" until the owner approves it.
+        /// No price at all: usable today without paying.
+        public var isFree: Bool { prices.isEmpty || prices.allSatisfy { $0.cents == 0 } }
+
+        /// Usable now: free, or paid and open for purchase. Everything else is a future plan.
+        public var availableNow: Bool { isFree || checkoutAvailable }
+
+        /// The price line: "Free", "€30 a year or €5 a month", or "Price not yet available" until the owner approves it.
+        /// The actual total and billing frequency only: never a saving, badge or sale word (D-033).
         public func priceText(locale: Locale = .current) -> String {
             if priceStatus == "pending_approval" { return "Price not yet available" }
-            if prices.isEmpty || prices.allSatisfy({ $0.cents == 0 }) { return "Free" }
+            if isFree { return "Free" }
             return prices.map { PlanCatalog.format(cents: $0.cents, currency: currency, locale: locale) + ($0.interval == "month" ? " a month" : " a year") }
                 .joined(separator: " or ")
         }
@@ -66,6 +78,17 @@ public struct PlanCatalog: Sendable, Equatable {
         return f.string(from: NSNumber(value: Double(cents) / 100)) ?? "\(currency) \(cents / 100)"
     }
 
+    /// Plans usable today, then plans that cannot be bought yet, each in catalog order.
+    public var availableNow: [Plan] { plans.filter(\.availableNow) }
+    public var comingLater: [Plan] { plans.filter { !$0.availableNow } }
+
     /// What the app says about buying (always: nothing can be bought here).
     public static let notForSale = "Payments are not open yet; plans can't be bought in the app."
+    /// Headings and labels of the plans list (AL1-SPEC-0028 V10): available options apart from future plans.
+    public static let availableHeading = "Available now"
+    public static let comingLaterHeading = "Coming later — not available yet"
+    public static let notAvailableYet = "Not available yet"
+    /// Future prices are labelled as planned and VAT-inclusive where applicable (V10).
+    public static func plannedPrice(_ text: String) -> String { "Planned price: " + text }
+    public static let pricesFootnote = "Planned prices include VAT where applicable. Paid plans can't be bought yet; nothing is charged."
 }

@@ -206,7 +206,9 @@ struct MagicGateBanner: View {
     }
 }
 
-/// The published plans with their approved prices, read only (no checkout, no purchase, no store products: D-006).
+/// The published plans with their approved prices, read only (no checkout, no purchase, no store products: D-006). Plans
+/// usable today are listed apart from future paid plans, which say "Not available yet" next to their name and show a
+/// planned price, annual first (AL1-SPEC-0028 V09/V10, D-033, D-045).
 struct PlansCatalogView: View {
     var body: some View { Form { PlansSection() }.formStyle(.grouped) }
 }
@@ -218,20 +220,25 @@ struct PlansSection: View {
     @State private var failed = false
 
     var body: some View {
-        Section {
+        Group {
             if let catalog {
-                ForEach(catalog.plans) { plan in
-                    VStack(alignment: .leading, spacing: 2) {
-                        LabeledContent(plan.name, value: plan.priceText())
-                        if !plan.description.isEmpty { Text(plan.description).font(.caption).foregroundStyle(p.muted) }
+                if !catalog.availableNow.isEmpty {
+                    Section(PlanCatalog.availableHeading) {
+                        ForEach(catalog.availableNow) { plan in row(plan, future: false) }
                     }
-                    .accessibilityElement(children: .combine)
+                }
+                if !catalog.comingLater.isEmpty {
+                    Section {
+                        ForEach(catalog.comingLater) { plan in row(plan, future: true) }
+                    } header: { Text(PlanCatalog.comingLaterHeading) } footer: {
+                        Text(PlanCatalog.pricesFootnote)
+                    }
                 }
             } else {
-                Text(failed ? "Plans can't be shown right now. Check the connection and try again." : "Loading…").foregroundStyle(p.muted)
+                Section("Plans") {
+                    Text(failed ? "Plans can't be shown right now. Check the connection and try again." : "Loading…").foregroundStyle(p.muted)
+                }
             }
-        } header: { Text("Plans") } footer: {
-            Text("Prices include VAT. " + (model.storeBilling.offered ? "" : PlanCatalog.notForSale))
         }
         .task {
             do {
@@ -241,6 +248,22 @@ struct PlansSection: View {
             await model.storeBilling.load()
         }
         if model.storeBilling.offered { StoreSubscribeSection() }
+    }
+
+    /// A plan: name and price on the first line; a future plan says "Not available yet" in words (not colour alone)
+    /// and labels its price as planned.
+    func row(_ plan: PlanCatalog.Plan, future: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if future {
+                LabeledContent(plan.name, value: PlanCatalog.notAvailableYet)
+                Text(PlanCatalog.plannedPrice(plan.priceText())).font(.caption).foregroundStyle(p.muted)
+            } else {
+                LabeledContent(plan.name, value: plan.priceText())
+            }
+            if !plan.description.isEmpty { Text(plan.description).font(.caption).foregroundStyle(p.muted) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("Plan-\(plan.code)")
     }
 }
 

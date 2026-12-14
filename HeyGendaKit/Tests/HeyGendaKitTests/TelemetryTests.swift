@@ -380,12 +380,35 @@ struct PlanCatalogTests {
         ],
     ]
 
-    @Test func showsTheApprovedMonthlyAndAnnualPrices() {
+    @Test func showsTheApprovedPricesAnnualFirstWithoutSavingsWords() {
         let c = PlanCatalog(Self.catalog)
         let en = Locale(identifier: "en_US")
         #expect(c.plans.map(\.code) == ["free", "personal", "family"])
-        #expect(c.plans.map { $0.priceText(locale: en) } == ["Free", "€5 a month or €30 a year", "€10 a month or €60 a year"])
+        // D-033: annual first whatever order the server sends; the actual total and frequency, no saving or sale words.
+        #expect(c.plans.map { $0.priceText(locale: en) } == ["Free", "€30 a year or €5 a month", "€60 a year or €10 a month"])
+        for text in c.plans.map({ $0.priceText(locale: en) }) + [PlanCatalog.pricesFootnote, PlanCatalog.comingLaterHeading] {
+            for word in ["save", "%", "discount", "off", "deal", "sale", "cheaper"] { #expect(!text.lowercased().contains(word), "\(text)") }
+        }
         #expect(!c.checkoutAvailable && c.pricingVersion == "2026-12-08")
+    }
+
+    @Test func freeOptionsAreApartFromPaidPlansThatAreNotAvailableYet() {
+        // AL1-SPEC-0028 V10: paid plans that cannot be bought are future plans, said in words, prices labelled planned.
+        let c = PlanCatalog(Self.catalog)
+        #expect(c.availableNow.map(\.code) == ["free"])
+        #expect(c.comingLater.map(\.code) == ["personal", "family"])
+        #expect(PlanCatalog.comingLaterHeading == "Coming later — not available yet")
+        #expect(PlanCatalog.notAvailableYet == "Not available yet")
+        #expect(PlanCatalog.plannedPrice("€30 a year or €5 a month") == "Planned price: €30 a year or €5 a month")
+        #expect(PlanCatalog.pricesFootnote.contains("VAT") && PlanCatalog.pricesFootnote.contains("can't be bought yet"))
+        // A paid plan the server opens for purchase becomes available now; nothing else does.
+        var open = Self.catalog
+        var plans = open["plans"]!.array!
+        var personal = plans[1].object!
+        personal["checkout_available"] = .bool(true)
+        plans[1] = .object(personal)
+        open["plans"] = .array(plans)
+        #expect(PlanCatalog(open).availableNow.map(\.code) == ["free", "personal"])
     }
 
     @Test func pendingPricesAndOlderServers() {
