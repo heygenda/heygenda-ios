@@ -22,7 +22,8 @@ public final class AppStoreBilling {
     public var message: String?
     public private(set) var serverReady = false
 
-    weak var app: AppModel?
+    /// Who is signed in, the server's entitlements and the active space: the app model (a fake in the StoreKit tests).
+    public weak var app: (any StoreBillingAccount)?
     let enabled: Bool
     let verifier: StoreVerifier
     private var ledger = StoreTransactionLedger()
@@ -38,11 +39,11 @@ public final class AppStoreBilling {
     public var offered: Bool { enabled && serverReady }
 
     public func eligibility() -> StorePurchaseEligibility {
-        StorePurchaseEligibility.decide(storeEnabled: offered, signedIn: app?.api.signedIn ?? false, entitlements: app?.entitlements)
+        StorePurchaseEligibility.decide(storeEnabled: offered, signedIn: app?.storeSignedIn ?? false, entitlements: app?.storeEntitlements)
     }
 
     /// At launch, when enabled: listen for transactions and settle any left unfinished from earlier runs.
-    func start() {
+    public func start() {
         guard enabled, updates == nil else { return }
         updates = Task { [weak self] in
             for await result in Transaction.updates { await self?.handle(result) }
@@ -75,7 +76,7 @@ public final class AppStoreBilling {
 
     public func purchase(_ offer: StoreOffer) async {
         guard case .available(let plan) = eligibility(), plan == offer.product.plan,
-              let product = products[offer.id], let accountId = app?.api.session?.userId else { return }
+              let product = products[offer.id], let accountId = app?.storeAccountId else { return }
         busy = true
         defer { busy = false }
         do {
@@ -114,16 +115,36 @@ public final class AppStoreBilling {
             transactionId: String(tx.id), originalTransactionId: String(tx.originalID), productId: tx.productID,
             appAccountToken: tx.appAccountToken, environment: tx.environment.rawValue, signedTransaction: result.jwsRepresentation,
             revoked: tx.revocationDate != nil)
-        let accountId = app?.api.signedIn == true ? app?.api.session?.userId : nil
+        let accountId = app?.storeSignedIn == true ? app?.storeAccountId : nil
         switch ledger.action(for: report, accountId: accountId) {
         case .ignoreDuplicate, .unknownProduct, .waitForSignIn, .belongsToAnotherAccount:
             return .notReady // left unfinished: settled later or by the account that bought it
         case .submit:
-            guard let tenant = app?.partitions.active.tenantId else { return .notReady }
+            guard let tenant = app?.storeTenant else { return .notReady }
             let verdict = await verifier.submit(report, tenant: tenant)
             if ledger.record(verdict, for: report) { await tx.finish() }
-            if verdict == .applied { await app?.refreshAccount() }
+            if verdict == .applied { await app?.storeRefreshAccount() }
             return verdict
         }
     }
+}
+
+/// What App Store billing reads from the app: the signed-in account, the server's entitlements for the active space,
+/// and that space's tenant. Only the app model conforms in the apps; the StoreKit tests use a fake account.
+@MainActor
+public protocol StoreBillingAccount: AnyObject {
+    var storeSignedIn: Bool { get }
+    var storeAccountId: String? { get }
+    var storeEntitlements: JSONObject? { get }
+    var storeTenant: String? { get }
+    /// Reload the server's entitlements after it applied a purchase.
+    func storeRefreshAccount() async
+}
+
+extension AppModel: StoreBillingAccount {
+    public var storeSignedIn: Bool { api.signedIn }
+    public var storeAccountId: String? { api.session?.userId }
+    public var storeEntitlements: JSONObject? { entitlements }
+    public var storeTenant: String? { partitions.active.tenantId }
+    public func storeRefreshAccount() async { await refreshAccount() }
 }

@@ -207,8 +207,12 @@ public struct StoreTransactionLedger: Sendable {
 
     public init() {}
 
+    /// A refund or revocation arrives as the same transaction again, now revoked: it is news for the server, not a
+    /// duplicate of the purchase that was already settled.
+    static func key(_ report: StoreTransactionReport) -> String { report.revoked ? report.transactionId + ".revoked" : report.transactionId }
+
     public func action(for report: StoreTransactionReport, accountId: String?) -> StoreTransactionAction {
-        if settled.contains(report.transactionId) { return .ignoreDuplicate }
+        if settled.contains(StoreTransactionLedger.key(report)) { return .ignoreDuplicate }
         guard StoreProduct(id: report.productId) != nil else { return .unknownProduct }
         guard let accountId else { return .waitForSignIn }
         if let token = report.appAccountToken, token != StoreAccountToken.make(accountId: accountId) { return .belongsToAnotherAccount }
@@ -219,7 +223,7 @@ public struct StoreTransactionLedger: Sendable {
     public mutating func record(_ verification: StoreVerification, for report: StoreTransactionReport) -> Bool {
         switch verification {
         case .applied, .rejected:
-            settled.insert(report.transactionId)
+            settled.insert(StoreTransactionLedger.key(report))
             return true
         case .pending, .notReady:
             return false

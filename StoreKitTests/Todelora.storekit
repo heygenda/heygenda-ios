@@ -1,0 +1,115 @@
+{
+  "identifier": "7D6A2F0C-4B1E-4E59-9C3A-2A1F5E6B7C80",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "FRA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21900001",
+      "localizations": [],
+      "name": "todelora.personal",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "30.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6790000001",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Personal plan, billed yearly",
+              "displayName": "Personal (annual)",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.todelora.subscription.personal.year",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Personal yearly",
+          "subscriptionGroupID": "21900001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "5.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6790000002",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Personal plan, billed monthly",
+              "displayName": "Personal (monthly)",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.todelora.subscription.personal.month",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Personal monthly",
+          "subscriptionGroupID": "21900001",
+          "type": "RecurringSubscription"
+        }
+      ]
+    },
+    {
+      "id": "21900002",
+      "localizations": [],
+      "name": "todelora.family",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "60.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6790000003",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Family & Friends plan, billed yearly",
+              "displayName": "Family & Friends (annual)",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.todelora.subscription.family.year",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Family & Friends yearly",
+          "subscriptionGroupID": "21900002",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "10.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6790000004",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Family & Friends plan, billed monthly",
+              "displayName": "Family & Friends (monthly)",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.todelora.subscription.family.month",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Family & Friends monthly",
+          "subscriptionGroupID": "21900002",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

@@ -124,6 +124,20 @@ struct StoreBillingTests {
         #expect(ledger.action(for: r, accountId: "u") == .ignoreDuplicate)
     }
 
+    @Test func aRefundOfASettledPurchaseIsStillSubmittedOnce() {
+        let me = "user-1"
+        var ledger = StoreTransactionLedger()
+        let bought = report(token: StoreAccountToken.make(accountId: me))
+        #expect(ledger.record(.applied, for: bought) == true)
+        let refunded = StoreTransactionReport(transactionId: bought.transactionId, originalTransactionId: bought.originalTransactionId,
+                                              productId: bought.productId, appAccountToken: bought.appAccountToken,
+                                              environment: "Sandbox", signedTransaction: bought.signedTransaction, revoked: true)
+        #expect(ledger.action(for: refunded, accountId: me) == .submit) // same transaction, now revoked: news for the server
+        #expect(ledger.record(.applied, for: refunded) == true)
+        #expect(ledger.action(for: refunded, accountId: me) == .ignoreDuplicate)
+        #expect(ledger.action(for: bought, accountId: me) == .ignoreDuplicate)
+    }
+
     @Test func anotherAccountsPurchaseIsNeverAppliedHere() {
         let ledger = StoreTransactionLedger()
         let theirs = report(token: StoreAccountToken.make(accountId: "someone-else"))
