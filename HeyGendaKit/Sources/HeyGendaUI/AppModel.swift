@@ -41,7 +41,7 @@ public struct BuildEnvironment: Sendable {
     }
 
     /// The Dev website only; other environments have none in this build (no production links in a DEV app).
-    public static func website(for environment: String) -> URL? { environment == "dev" ? URL(string: "https://heygenda.dev") : nil }
+    public static func website(for environment: String) -> URL? { environment == "dev" ? URL(string: "https://todelora.dev") : nil }
 
     /// Privacy policy (AL1-SPEC-0023 §11.2 route /privacy/).
     public var privacyURL: URL? { website?.appendingPathComponent("privacy/") }

@@ -84,8 +84,8 @@ struct UsageStatisticsTests {
 
     @Test func legalLinksPointAtTheDevWebsite() {
         let env = BuildEnvironment.current(platform: "ios")
-        #expect(env.privacyURL?.absoluteString == "https://heygenda.dev/privacy/")
-        #expect(env.termsURL?.absoluteString == "https://heygenda.dev/terms/")
+        #expect(env.privacyURL?.absoluteString == "https://todelora.dev/privacy/")
+        #expect(env.termsURL?.absoluteString == "https://todelora.dev/terms/")
         #expect(BuildEnvironment(name: "prod", fixedAPI: nil, feedbackURL: nil, platform: "ios").privacyURL == nil, "no production links in this build")
         #expect(UsageStatisticsText.explanation(platform: "ios").contains("Never the text of tasks"))
     }
