@@ -47,6 +47,8 @@ public struct BuildEnvironment: Sendable {
     public var privacyURL: URL? { website?.appendingPathComponent("privacy/") }
     /// Terms of service (route /terms/).
     public var termsURL: URL? { website?.appendingPathComponent("terms/") }
+    /// Legal notice: the operator's identity and contact (AL1-SPEC-0023 §11.2 route /legal/).
+    public var legalNoticeURL: URL? { website?.appendingPathComponent("legal/") }
 
     public static func current(platform: String) -> BuildEnvironment {
         let env = ProcessInfo.processInfo.environment

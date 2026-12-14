@@ -86,6 +86,8 @@ struct UsageStatisticsTests {
         let env = BuildEnvironment.current(platform: "ios")
         #expect(env.privacyURL?.absoluteString == "https://todelora.dev/privacy/")
         #expect(env.termsURL?.absoluteString == "https://todelora.dev/terms/")
+        #expect(env.legalNoticeURL?.absoluteString == "https://todelora.dev/legal/")
+        #expect(BuildEnvironment(name: "prod", fixedAPI: nil, feedbackURL: nil, platform: "ios").legalNoticeURL == nil)
         #expect(BuildEnvironment(name: "prod", fixedAPI: nil, feedbackURL: nil, platform: "ios").privacyURL == nil, "no production links in this build")
         #expect(UsageStatisticsText.explanation(platform: "ios").contains("Never the text of tasks"))
     }

@@ -483,21 +483,26 @@ struct AboutSettings: View {
                 copied = true
             }
             if let url = model.environment.feedbackURL { Link("Send feedback", destination: url).foregroundStyle(p.accent) }
-            LegalLinks()
+            LegalLinks(legalNotice: true)
         }
         .formStyle(.grouped)
     }
 }
 
 /// Privacy policy and Terms of service on this environment's public website (AL1-SPEC-0023 §11.2: native About and
-/// sign-in). The DEV build links the Dev website only.
+/// sign-in), and in About also the Legal notice (who operates the app). The DEV build links the Dev website only. No
+/// Cookie policy: the apps set no cookies.
 struct LegalLinks: View {
+    var legalNotice = false
     @Environment(AppModel.self) var model
     @Environment(\.palette) var p
     var body: some View {
         // The link token, not the system link color (AL1-SPEC-0014); `tint` does not reach Link on macOS.
         if let privacy = model.environment.privacyURL { Link("Privacy Policy", destination: privacy).foregroundStyle(p.accent).accessibilityIdentifier("PrivacyPolicyLink") }
         if let terms = model.environment.termsURL { Link("Terms of Service", destination: terms).foregroundStyle(p.accent).accessibilityIdentifier("TermsLink") }
+        if legalNotice, let legal = model.environment.legalNoticeURL {
+            Link("Legal Notice", destination: legal).foregroundStyle(p.accent).accessibilityIdentifier("LegalNoticeLink")
+        }
     }
 }
 
