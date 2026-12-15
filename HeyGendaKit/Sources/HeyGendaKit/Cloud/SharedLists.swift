@@ -397,8 +397,15 @@ public enum SharedListRules {
     /// The custom schemes that may carry an invitation: this app's own first, then the earlier ones and
     /// the Dev web page's.
     public static let linkSchemes: Set<String> = ["todelora", "heygenda", "alondra1", "alondra1-dev"]
-    /// The Web app hosts whose join page (`/shared/join#<code>`) may be opened by the app.
+    /// The Dev Web app hosts whose join page (`/shared/join#<code>`) may be opened by the app.
     public static let webHosts: Set<String> = ["app.todelora.dev", "app.heygenda.dev", "app.alondra1.dev"]
+    /// The production Web app host (D-041). The prod environment opens only this one, DEV only the Dev hosts.
+    public static let prodWebHosts: Set<String> = ["app.todelora.com"]
+
+    /// The Web join hosts of `environment` (none for an unknown one).
+    public static func webHosts(for environment: String) -> Set<String> {
+        environment == "prod" ? prodWebHosts : environment == "dev" ? webHosts : []
+    }
 
     static let tokenPattern = "^a1l_[A-Za-z0-9_-]{10,124}$"
 
@@ -407,11 +414,11 @@ public enum SharedListRules {
     /// The invitation code in a link that opened the app: `heygenda://shared/join#<code>` (or `?token=`), the same
     /// with the legacy schemes, or the Web link from the email (`https://app.<env>/shared/join#<code>`, only after #).
     /// Anything else is not an invitation. Opening a link never joins: the app previews and asks.
-    public static func inviteToken(from url: URL) -> String? {
+    public static func inviteToken(from url: URL, environment: String = Discovery.compiledEnvironment) -> String? {
         guard let comps = URLComponents(url: url, resolvingAgainstBaseURL: false), let scheme = comps.scheme?.lowercased() else { return nil }
         let path = comps.path.hasSuffix("/") ? String(comps.path.dropLast()) : comps.path
         let ours = linkSchemes.contains(scheme) && comps.host?.lowercased() == "shared" && path == "/join"
-        let web = scheme == "https" && webHosts.contains(comps.host?.lowercased() ?? "") && path == "/shared/join"
+        let web = scheme == "https" && webHosts(for: environment).contains(comps.host?.lowercased() ?? "") && path == "/shared/join"
         guard ours || web else { return nil }
         let fromFragment = comps.fragment.flatMap { $0.isEmpty ? nil : $0 }
         let fromQuery = ours ? comps.queryItems?.first(where: { $0.name == "token" })?.value : nil
@@ -420,9 +427,9 @@ public enum SharedListRules {
     }
 
     /// The invitation code from what was pasted: the code itself (a1l_…) or the whole link (the part after #).
-    public static func token(fromPasted text: String) -> String? {
+    public static func token(fromPasted text: String, environment: String = Discovery.compiledEnvironment) -> String? {
         let s = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let url = URL(string: s), let t = inviteToken(from: url) { return t }
+        if let url = URL(string: s), let t = inviteToken(from: url, environment: environment) { return t }
         let candidate = s.lastIndex(of: "#").map { String(s[s.index(after: $0)...]) } ?? s
         let t = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
         return isInviteToken(t) ? t : nil

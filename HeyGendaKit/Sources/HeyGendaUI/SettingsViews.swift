@@ -74,12 +74,10 @@ public struct SettingsView: View {
                     .onKeyPress(.downArrow) { stepPage(1) }
                     .onKeyPress(.upArrow) { stepPage(-1) }
                     .navigationSplitViewColumnWidth(230)
-                    .accessibilityElement(children: .contain).accessibilityLabel("Settings pages") // named (SET-ACC-01)
                     .onAppear { takeRequest(); sidebarFocused = true }
                     .onChange(of: model.settingsRequest) { _, _ in takeRequest() }
             } detail: {
                 SettingsPageView(page: page ?? .account).navigationTitle((page ?? .account).rawValue)
-                    .accessibilityElement(children: .contain).accessibilityLabel((page ?? .account).rawValue)
             }
         }
     }
@@ -244,7 +242,9 @@ struct AccountSettings: View {
                 Section {
                     Text("By continuing you agree to the Terms of Service and acknowledge the Privacy Policy.").font(.app(.caption)).foregroundStyle(p.muted)
                     LegalLinks()
-                    Text("Development build: connects to the Todelora Dev cloud only.").font(.app(.caption)).foregroundStyle(p.muted)
+                    if model.environment.name == "dev" {
+                        Text("Development build: connects to the Todelora Dev cloud only.").font(.app(.caption)).foregroundStyle(p.muted)
+                    }
                 }
             }
             if let error { Section { Text(error).foregroundStyle(p.danger) } }

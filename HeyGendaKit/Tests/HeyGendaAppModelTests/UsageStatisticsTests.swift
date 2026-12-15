@@ -87,8 +87,9 @@ struct UsageStatisticsTests {
         #expect(env.privacyURL?.absoluteString == "https://todelora.dev/privacy/")
         #expect(env.termsURL?.absoluteString == "https://todelora.dev/terms/")
         #expect(env.legalNoticeURL?.absoluteString == "https://todelora.dev/legal/")
-        #expect(BuildEnvironment(name: "prod", fixedAPI: nil, feedbackURL: nil, platform: "ios").legalNoticeURL == nil)
-        #expect(BuildEnvironment(name: "prod", fixedAPI: nil, feedbackURL: nil, platform: "ios").privacyURL == nil, "no production links in this build")
+        // The DEV build never links production; prod links are covered by BuildEnvironmentTests.
+        #expect(env.name == "dev")
+        #expect(BuildEnvironment(name: "other", fixedAPI: nil, feedbackURL: nil, platform: "ios").privacyURL == nil)
         #expect(UsageStatisticsText.explanation(platform: "ios").contains("Never the text of tasks"))
     }
 }

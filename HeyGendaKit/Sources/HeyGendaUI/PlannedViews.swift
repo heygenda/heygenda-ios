@@ -178,7 +178,8 @@ public struct PlannedView: View {
             Label(filtered ? "Filtered" : "Filter", systemImage: filtered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                 .frame(minHeight: Space.touch)
         }
-        .accessibilityLabel("Filter by list, tag and completed")
+        // The visible word is the name (label in name); what it filters is the hint.
+        .accessibilityHint("By list, tag and completed")
     }
 
     var filters: some View {
@@ -229,7 +230,9 @@ public struct PlannedView: View {
                     Text(symbols[d.weekday - 1]).appFont(12, .medium).foregroundStyle(p.muted).frame(maxWidth: .infinity).padding(.vertical, 4)
                 }
             }
-            .accessibilityHidden(true)
+            // The weekday row is one element, not hidden text (accessibility audit: potentially inaccessible text).
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(weeks[0].map { Calendar.current.weekdaySymbols[$0.weekday - 1] }.joined(separator: ", "))
             VStack(spacing: 1) {
                 ForEach(weeks, id: \.self) { week in
                     HStack(spacing: 1) {
@@ -262,8 +265,9 @@ public struct PlannedView: View {
                 Button { openDay(d) } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         dayNumber(d, isToday: isToday, inMonth: inMonth)
-                        ForEach(shown) { e in chip(e, colors[e.task.id], wide: false) }
-                        if more > 0 { moreText(more) }
+                        // Read as part of the cell's label; the chips themselves are not separate elements.
+                        ForEach(shown) { e in chip(e, colors[e.task.id], wide: false).accessibilityHidden(true) }
+                        if more > 0 { moreText(more).accessibilityHidden(true) }
                         Spacer(minLength: 0)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -346,8 +350,8 @@ public struct PlannedView: View {
     /// The spoken text of an agenda row: the task card's text with the time of this day, or an upcoming repeat.
     func agendaText(_ e: PlannedCalendar.Entry) -> String {
         let time = e.task.dueTime.map { "at " + Format.time($0, use24h: model.use24h) }
-        let text = TaskCardText.label(e.task, model: model, dueText: time ?? "")
-        return e.projected ? text + ", upcoming repeat" : text
+        let text = TaskCardText.details(e.task, model: model, dueText: time ?? "")
+        return e.projected ? [text, "upcoming repeat"].filter { !$0.isEmpty }.joined(separator: ", ") : text
     }
 
     /// The spoken summary of a month chip: title, time, color tag, completed, repeat.
@@ -450,7 +454,7 @@ public struct PlannedView: View {
                 }
             }
             // One accessibility element per task row, like the task cards (SET-ACC-01).
-            .taskCardAccessibility(agendaText(e), task: e.task, open: { openTask(e.task.id) },
+            .taskCardAccessibility(e.task, details: agendaText(e), open: { openTask(e.task.id) },
                                    complete: e.projected ? nil : { model.complete(e.task) }, star: nil)
         }
     }

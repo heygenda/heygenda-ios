@@ -302,12 +302,11 @@ public struct TodoNavigation: View {
             ForEach(model.groups) { g in groupBlock(g, counts) }
         } header: {
             HStack(spacing: 2) {
-                Text("My lists").accessibilityAddTraits(.isHeader)
+                Text("My lists").foregroundStyle(p.muted).accessibilityAddTraits(.isHeader)
                 Spacer()
                 headerButton("plus", "New list") { startNaming(.newList(groupId: nil)) }.accessibilityIdentifier("nav-new-list")
                 headerButton("folder.badge.plus", "New group") { startNaming(.newGroup) }.accessibilityIdentifier("nav-new-group")
             }
-            .accessibilityElement(children: .contain).accessibilityLabel("My lists") // a named group (SET-ACC-01)
         }
     }
 
@@ -430,7 +429,7 @@ public struct TodoNavigation: View {
             }
         } header: {
             HStack(spacing: 2) {
-                Text("Shared lists").accessibilityAddTraits(.isHeader)
+                Text("Shared lists").foregroundStyle(p.muted).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if model.api.signedIn {
                     headerButton("plus", "New shared list") { sharedSheet = .create }.accessibilityIdentifier("nav-new-shared")
@@ -449,7 +448,6 @@ public struct TodoNavigation: View {
                     .accessibilityIdentifier("nav-shared-more")
                 }
             }
-            .accessibilityElement(children: .contain).accessibilityLabel("Shared lists") // a named group (SET-ACC-01)
         }
     }
 
@@ -522,7 +520,9 @@ public struct NavRow: View {
                 .lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 4)
             if count > 0 {
-                Text("\(count)").appFont(touch ? 15 : 12).foregroundStyle(tint ?? p.muted).monospacedDigit()
+                // The count is text: the text-muted token, not the list's own color (that stays on the icon), so it keeps
+                // its contrast whatever color a list has (accessibility audit, SET-ACC-01).
+                Text("\(count)").appFont(touch ? 15 : 12).foregroundStyle(p.muted).monospacedDigit()
             }
         }
         .frame(minHeight: touch ? Space.touch : 30)

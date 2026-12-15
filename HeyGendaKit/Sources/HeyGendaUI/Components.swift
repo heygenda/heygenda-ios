@@ -140,7 +140,7 @@ public struct TaskRow: View {
         }
         .contentShape(Rectangle())
         // One accessibility element per card (SET-ACC-01): VoiceOver reads the task once and offers its actions.
-        .taskCardAccessibility(TaskCardText.label(task, model: model, showList: showList), task: task, open: open,
+        .taskCardAccessibility(task, details: TaskCardText.details(task, model: model, showList: showList), open: open,
                                complete: { model.complete(task) }, star: { model.workspace.toggleImportant(task.id) })
     }
 
@@ -192,7 +192,8 @@ public struct Composer: View {
                 .textFieldStyle(.plain)
                 .focused($focused)
                 .onSubmit(submit)
-                .accessibilityLabel("New task title")
+                // Its name is the visible placeholder (label in name: "New task title" read as clipped text).
+                .accessibilityIdentifier("composer")
             if !text.trimmingCharacters(in: .whitespaces).isEmpty {
                 Button("Add", action: submit).buttonStyle(.plain).foregroundStyle(p.accent).fontWeight(.semibold)
             }
@@ -333,12 +334,13 @@ public struct IconButton: View {
     }
 }
 
-/// The spoken text of a task card (SET-ACC-01): title, then My Day and list, due date and time, repeat, reminders,
-/// attachments, steps, tags and importance, so a task is one accessibility element instead of a dozen small ones.
+/// The spoken text of a task card (SET-ACC-01): the title as its label, then as its value My Day and list, due date and
+/// time, repeat, reminders, attachments, steps, tags and importance, so a task is one accessibility element instead of
+/// a dozen small ones. VoiceOver reads the label, then the value; the label is the visible title (label in name).
 public enum TaskCardText {
-    @MainActor public static func label(_ task: TodoTask, model: AppModel, showList: Bool = true, dueText: String? = nil) -> String {
+    @MainActor public static func details(_ task: TodoTask, model: AppModel, showList: Bool = true, dueText: String? = nil) -> String {
         let today = model.today
-        var parts: [String] = [task.title]
+        var parts: [String] = []
         if task.myDayDate == today { parts.append("My Day") }
         if showList, let list = model.list(task.listId) { parts.append(list.name) }
         if let text = dueText {
@@ -361,13 +363,14 @@ public enum TaskCardText {
 }
 
 public extension View {
-    /// Makes a task card one accessibility element: its label, a button whose default action opens the task, and the
+    /// Makes a task card one accessibility element: title and details, a button whose default action opens the task, and the
     /// card's own buttons as named actions (complete, importance). Identifier "task-card" for UI tests.
-    @ViewBuilder func taskCardAccessibility(_ label: String, task: TodoTask, open: (() -> Void)?,
+    @ViewBuilder func taskCardAccessibility(_ task: TodoTask, details: String, open: (() -> Void)?,
                                             complete: (() -> Void)?, star: (() -> Void)?) -> some View {
         self
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(label)
+            .accessibilityLabel(task.title)
+            .accessibilityValue(details)
             .accessibilityAddTraits(open != nil ? .isButton : [])
             .accessibilityIdentifier("task-card")
             .accessibilityAction { open?() }
