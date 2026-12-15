@@ -227,12 +227,11 @@ public struct PlannedView: View {
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(weeks[0], id: \.self) { d in
+                    // Each weekday is a text with its full name, not hidden text (audit: potentially inaccessible text).
                     Text(symbols[d.weekday - 1]).appFont(12, .medium).foregroundStyle(p.muted).frame(maxWidth: .infinity).padding(.vertical, 4)
+                        .accessibilityLabel(Calendar.current.weekdaySymbols[d.weekday - 1])
                 }
             }
-            // The weekday row is one element, not hidden text (accessibility audit: potentially inaccessible text).
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(weeks[0].map { Calendar.current.weekdaySymbols[$0.weekday - 1] }.joined(separator: ", "))
             VStack(spacing: 1) {
                 ForEach(weeks, id: \.self) { week in
                     HStack(spacing: 1) {

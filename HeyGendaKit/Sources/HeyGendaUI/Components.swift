@@ -192,7 +192,8 @@ public struct Composer: View {
                 .textFieldStyle(.plain)
                 .focused($focused)
                 .onSubmit(submit)
-                // Its name is the visible placeholder (label in name: "New task title" read as clipped text).
+                // Named by its visible placeholder (label in name), found by UI tests as "composer".
+                .accessibilityLabel(placeholder)
                 .accessibilityIdentifier("composer")
             if !text.trimmingCharacters(in: .whitespaces).isEmpty {
                 Button("Add", action: submit).buttonStyle(.plain).foregroundStyle(p.accent).fontWeight(.semibold)
