@@ -55,11 +55,6 @@ limit() { perl -e 'alarm shift; exec @ARGV or die "exec: $!"' "$@"; }
 # 1. The old tree, exported (not a worktree: nothing else in the repository changes).
 rm -rf "$WORK/old"; mkdir -p "$WORK/old"
 git archive "$OLD_SHA" | tar -x -C "$WORK/old"
-OLD_NAME="$(sed -n 's/^ *CFBundleDisplayName: *//p' "$WORK/old/project.yml" | head -1)"
-NEW_NAME="$(sed -n 's/^ *CFBundleDisplayName: *//p' "$REPO/project.yml" | head -1)"
-echo "old app: $OLD_NAME / new app: $NEW_NAME"
-[ "$OLD_NAME" = "Hey Genda Dev" ] || echo "note: $OLD is not a pre-rename commit (display name '$OLD_NAME')"
-report "- old app \"$OLD_NAME\", new app \"$NEW_NAME\""
 
 build_app() { # tree name -> path of the Simulator .app
   ( cd "$1" && xcodegen generate >/dev/null ) || fail "xcodegen ($2)"
@@ -130,6 +125,13 @@ build_probe old "$WORK/old/HeyGendaKit"; OLD_PROBE="$PROBE_PATH"
 echo "building current app and probe..."
 build_app "$REPO" new; NEW_APP="$APP_PATH"
 build_probe new "$REPO/HeyGendaKit"; NEW_PROBE="$PROBE_PATH"
+
+# Display names from the built apps (project.yml may set it through a build setting, e.g. $(TODELORA_DISPLAY_NAME)).
+display_name() { /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$1/Info.plist"; }
+OLD_NAME="$(display_name "$OLD_APP")"; NEW_NAME="$(display_name "$NEW_APP")"
+echo "old app: $OLD_NAME / new app: $NEW_NAME"
+[ "$OLD_NAME" = "Hey Genda Dev" ] || echo "note: $OLD is not a pre-rename commit (display name '$OLD_NAME')"
+report "- old app \"$OLD_NAME\", new app \"$NEW_NAME\""
 
 # 3. Release identity: where an installed app finds its data (bundle id = data container, data folder, Keychain
 #    service, entitlements), from the built apps and the sources of both trees.
