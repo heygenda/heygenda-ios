@@ -74,6 +74,7 @@ struct HeyGendaApp: App {
     let contacts: ContactsSource
 
     init() {
+        AppTypeface.register() // bundled Manrope, process scope, before the first view (D-046)
         let options = LaunchOptions.current
         let model: AppModel
         if options.fixtures {
@@ -100,6 +101,7 @@ struct HeyGendaApp: App {
         WindowGroup {
             PhoneRoot(contacts: contacts, initialTab: LaunchOptions.current.tab ?? .myDay, select: LaunchOptions.current.select)
                 .environment(model)
+                .font(.app(.body))
                 .onOpenURL { AppDelegate.open($0) }
         }
         .onChange(of: phase) { _, p in

@@ -180,7 +180,7 @@ public struct WelcomeView: View {
         VStack(spacing: Space.xl) {
             Spacer()
             BrandImages.logo.resizable().frame(width: 96, height: 96).accessibilityHidden(true)
-            Text("Welcome to Todelora").font(.largeTitle.bold()).foregroundStyle(p.text).multilineTextAlignment(.center)
+            Text("Welcome to Todelora").font(.app(.largeTitle, weight: .semibold)).foregroundStyle(p.text).multilineTextAlignment(.center)
             Text("Your personal to-do app: tasks, lists and daily plans in one calm place. Everything works on this device; the cloud is optional.")
                 .foregroundStyle(p.muted).multilineTextAlignment(.center).frame(maxWidth: 420)
             if model.featureChoicePending { featureChoice }
@@ -189,7 +189,7 @@ public struct WelcomeView: View {
                 Button { start(); Fixtures.examples(into: model.workspace); model.onboarded = true } label: {
                     Text("Start with example tasks").frame(maxWidth: 360, minHeight: 44)
                 }
-                .buttonStyle(.borderedProminent).tint(p.brand)
+                .primaryButton()
                 Button { start(); model.onboarded = true } label: { Text("Start empty").frame(maxWidth: 360, minHeight: 44) }
                     .buttonStyle(.bordered)
             }
@@ -206,9 +206,9 @@ public struct WelcomeView: View {
 
     var featureChoice: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Text("Choose your features").font(.headline).foregroundStyle(p.text)
+            Text("Choose your features").font(.app(.headline)).foregroundStyle(p.text)
             Text("Todelora is ready for your tasks. Add optional tools if you want to use more of Todelora on this computer. You can change these anytime in Settings.")
-                .font(.callout).foregroundStyle(p.muted)
+                .font(.app(.callout)).foregroundStyle(p.muted)
             Toggle(isOn: .constant(true)) { Text("To-do · Organize your tasks, lists and daily plans.") }
                 .disabled(true).accessibilityHint("Always included")
             Toggle(isOn: $mail) { Text("Mail · Manage your email from Todelora.") }.accessibilityIdentifier("SetupMail")

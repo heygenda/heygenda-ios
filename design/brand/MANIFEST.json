@@ -1,0 +1,16 @@
+{
+  "master": {
+    "file": "todelora-leaves-light-approved.png",
+    "sha256": "8acc221cb5927383b4a660302f1b17ea10fc68574ba60819c3eed0c45b2f6888"
+  },
+  "pillow": "11.3.0",
+  "numpy": "2.0.2",
+  "files": {
+    "ios/AppIcon-1024.png": "8e4b511834ff27d7f6f56bbe9e93e080de3f9305d5fec19e8c766b73fee41f7c",
+    "macos/AppIcon-1024.png": "98523b19f3f66d0ad5c61fa927802583e54d8996e8e6806dbf24d3e2c3c1eb9b",
+    "macos/AppIcon.icns": "25016dd9edcf3f72eb43aba3cb4c53a85cf65b1a70dcfeab22e71d9df7f7d7a3",
+    "symbol/todelora-symbol-1024.png": "935b328e7be2e57289c5e3dcaa92473a191f9a77bacda89d8628c19bc2edcec3",
+    "symbol/todelora-symbol-512.png": "bf36ecac965848a166a74ce843af15cc6efec659067ac599dce82f1e5fce5483",
+    "symbol/todelora-symbol-64.png": "90b78529523f68f84ada7a24ec44e6faaa52601ca76e7213b593ac4ab8ef7c10"
+  }
+}

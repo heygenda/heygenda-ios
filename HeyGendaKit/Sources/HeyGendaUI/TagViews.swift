@@ -79,7 +79,7 @@ public struct TagsSettings: View {
                         Circle().fill(p.tag(tag.color)).frame(width: 10, height: 10).accessibilityHidden(true)
                         VStack(alignment: .leading) {
                             Text(tag.name).foregroundStyle(p.text)
-                            Text(TagRules.describeUsage(model.workspace.usage(of: tag.id))).font(.caption).foregroundStyle(p.muted)
+                            Text(TagRules.describeUsage(model.workspace.usage(of: tag.id))).font(.app(.caption)).foregroundStyle(p.muted)
                         }
                         Spacer()
                         Menu {

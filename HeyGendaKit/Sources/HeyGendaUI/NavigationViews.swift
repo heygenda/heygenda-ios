@@ -368,7 +368,7 @@ public struct TodoNavigation: View {
         return DisclosureGroup(isExpanded: Binding(get: { !g.collapsed }, set: { model.workspace.setCollapsed(g.id, !$0) })) {
             ForEach(its) { l in listItem(l, counts) }
             if its.isEmpty {
-                Text("Drag a list here, or use its menu.").font(.caption).foregroundStyle(p.muted)
+                Text("Drag a list here, or use its menu.").font(.app(.caption)).foregroundStyle(p.muted)
                     .frame(minHeight: touch ? Space.touch : 26, alignment: .leading)
             }
         } label: {
@@ -408,18 +408,18 @@ public struct TodoNavigation: View {
                     .modifier(RowBackground(selected: false, touch: touch))
                 }
                 if let status = model.shared.statusLine {
-                    Text(status).font(touch ? .footnote : .caption).foregroundStyle(p.muted)
+                    Text(status).font(.app(touch ? .footnote : .caption)).foregroundStyle(p.muted)
                         .frame(minHeight: touch ? Space.touch : 26, alignment: .leading)
                         .accessibilityIdentifier("nav-shared-status")
                 } else if model.shared.lists.isEmpty {
                     Text("Share a list with family and friends, or join one with the code from an invitation.")
-                        .font(touch ? .footnote : .caption).foregroundStyle(p.muted)
+                        .font(.app(touch ? .footnote : .caption)).foregroundStyle(p.muted)
                         .frame(minHeight: touch ? Space.touch : 26, alignment: .leading)
                 }
             } else {
                 Button { settings(.account) } label: {
                     Text("**Sign in** to share lists with others. It's free.")
-                        .font(touch ? .footnote : .caption).foregroundStyle(p.muted)
+                        .font(.app(touch ? .footnote : .caption)).foregroundStyle(p.muted)
                         .frame(maxWidth: .infinity, minHeight: touch ? Space.touch : 26, alignment: .leading)
                         .contentShape(Rectangle())
                 }
@@ -586,7 +586,7 @@ struct NavigationSettings: View {
         Form {
             Section {
                 Text("Choose which views sit at the top of your lists, which wait under More views, and which are hidden. Reorder your lists and groups by dragging them or from their menu. Kept on this device.")
-                    .font(.callout).foregroundStyle(p.muted)
+                    .font(.app(.callout)).foregroundStyle(p.muted)
             }
             Section("Views") {
                 ForEach(ordered) { v in

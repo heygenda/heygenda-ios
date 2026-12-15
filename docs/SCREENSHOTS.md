@@ -11,8 +11,8 @@ Real captures of the running app on the iOS Simulator, taken by the XCUITest `te
 - **Files:** `docs/screenshots/iphone/{light,dark}/<device>-<screen>.png`; index with screen, theme, resolution,
   device, build commit and intended use: `docs/screenshots/iphone/INDEX.md`.
 - **Screens:** My Day, Planned, Calendar, Lists, task detail with attachment and tags, contacts, search, Settings,
-  Plan for me and the first-run welcome (`HEYGENDA_ONBOARDING=1`). The toolbar shows the two-tone wordmark; the welcome
-  shows the bird (AL1-SPEC-0026). Not applicable on iPhone: Notes and Mail (desktop modules), Magic Lists (not
+  Plan for me and the first-run welcome (`HEYGENDA_ONBOARDING=1`). The toolbar shows the lowercase two-tone wordmark; the welcome
+  shows the leaves symbol (D-046, AL1-SPEC-0026). Not applicable on iPhone: Notes and Mail (desktop modules), Magic Lists (not
   implemented on Apple); shared lists need a signed-in account.
 
 Regenerate with `scripts/screenshots.sh` (Xcode and XcodeGen needed). CI runs it on every push; on `candidates/**` branches it commits

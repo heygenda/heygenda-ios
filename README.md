@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/images/heygenda-logo-512.png" alt="Todelora logo" width="128"></p>
+<p align="center"><img src="docs/images/todelora-symbol-512.png" alt="Todelora logo" width="128"></p>
 
 # Todelora for iPhone (DEV)
 

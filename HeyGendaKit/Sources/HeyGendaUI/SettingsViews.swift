@@ -129,10 +129,10 @@ struct FeaturesSettings: View {
         Form {
             Section {
                 Text("Choose which tools are available on this Mac. Your choice stays on this Mac and is not synced.")
-                    .font(.callout).foregroundStyle(p.muted)
+                    .font(.app(.callout)).foregroundStyle(p.muted)
                 if model.features.origin == .recovered {
                     Text("Your earlier choice could not be read, so only To-do is on. Nothing was deleted: turn on the tools you use.")
-                        .font(.callout).foregroundStyle(p.muted)
+                        .font(.app(.callout)).foregroundStyle(p.muted)
                 }
             } header: { Text("Your Todelora experience") }
             Section {
@@ -152,7 +152,7 @@ struct FeaturesSettings: View {
                 }
                 .accessibilityIdentifier("FeatureNotes")
                 if let problem = model.notesProblem {
-                    Text(problem).font(.callout).foregroundStyle(p.muted).accessibilityIdentifier("FeatureNotesProblem")
+                    Text(problem).font(.app(.callout)).foregroundStyle(p.muted).accessibilityIdentifier("FeatureNotesProblem")
                 }
             }
         }
@@ -162,7 +162,7 @@ struct FeaturesSettings: View {
     func described(_ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-            Text(detail).font(.caption).foregroundStyle(p.muted)
+            Text(detail).font(.app(.caption)).foregroundStyle(p.muted)
         }
     }
 }
@@ -193,16 +193,16 @@ struct AccountSettings: View {
                 }
                 if model.showsSpaceSwitcher { SpaceSwitcherSection() }
                 Section("Cloud Sync") {
-                    HStack { SyncBadge(); Spacer(); if let d = model.syncStatus.lastSynced { Text("Last synced \(d.formatted(.relative(presentation: .named)))").font(.caption).foregroundStyle(p.muted) } }
-                    if let m = model.syncStatus.message { Text(m).font(.callout).foregroundStyle(p.muted) }
+                    HStack { SyncBadge(); Spacer(); if let d = model.syncStatus.lastSynced { Text("Last synced \(d.formatted(.relative(presentation: .named)))").font(.app(.caption)).foregroundStyle(p.muted) } }
+                    if let m = model.syncStatus.message { Text(m).font(.app(.callout)).foregroundStyle(p.muted) }
                     Text("Tasks, lists, groups, notes with pictures, note folders, events and tags sync. Background sync is best effort: the system decides when it runs.")
-                        .font(.caption).foregroundStyle(p.muted)
+                        .font(.app(.caption)).foregroundStyle(p.muted)
                     if s.syncEnabled {
                         Button("Sync now") { Task { await model.syncNow() } }
                         Button("Pause Cloud Sync") { Task { await model.pauseSync() } }
                     } else if let preview {
                         Text("This device has \(preview.localTasks) tasks, \(preview.localLists) lists, \(preview.localNotes) notes and \(preview.localEvents) events. They are merged with your cloud data: nothing is replaced or deleted.")
-                            .font(.callout)
+                            .font(.app(.callout))
                         Button("Turn on Cloud Sync") { busy = true; Task { await model.enableSync(); busy = false; self.preview = nil } }.disabled(busy)
                         Button("Cancel", role: .cancel) { self.preview = nil }
                     } else {
@@ -216,7 +216,7 @@ struct AccountSettings: View {
             } else {
                 Section {
                     Text("Todelora works fully on this device. Sign in to sync with your other devices and to use Plan for me. There is no password: we email you a 6-digit code.")
-                        .font(.callout).foregroundStyle(p.muted)
+                        .font(.app(.callout)).foregroundStyle(p.muted)
                 }
                 Section("Sign in or create an account") {
                     TextField("Email address", text: $email)
@@ -241,9 +241,9 @@ struct AccountSettings: View {
                     if busy { ProgressView() }
                 }
                 Section {
-                    Text("By continuing you agree to the Terms of Service and acknowledge the Privacy Policy.").font(.caption).foregroundStyle(p.muted)
+                    Text("By continuing you agree to the Terms of Service and acknowledge the Privacy Policy.").font(.app(.caption)).foregroundStyle(p.muted)
                     LegalLinks()
-                    Text("Development build: connects to the Todelora Dev cloud only.").font(.caption).foregroundStyle(p.muted)
+                    Text("Development build: connects to the Todelora Dev cloud only.").font(.app(.caption)).foregroundStyle(p.muted)
                 }
             }
             if let error { Section { Text(error).foregroundStyle(p.danger) } }
@@ -301,7 +301,7 @@ struct SpaceSwitcherSection: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(space.name.isEmpty ? space.typeName : space.name).foregroundStyle(p.text)
-                            Text(detail(space)).font(.caption).foregroundStyle(p.muted)
+                            Text(detail(space)).font(.app(.caption)).foregroundStyle(p.muted)
                         }
                         Spacer()
                         if active { Image(systemName: "checkmark").foregroundStyle(p.accent).accessibilityHidden(true) }
@@ -314,12 +314,12 @@ struct SpaceSwitcherSection: View {
                 .accessibilityIdentifier("space-\(space.type)-\(space.id)")
             }
             if model.switchingSpace { ProgressView().accessibilityLabel("Opening the space") }
-            if let error { Text(error).font(.callout).foregroundStyle(p.danger) }
+            if let error { Text(error).font(.app(.callout)).foregroundStyle(p.danger) }
         } header: {
             Text("Space")
         } footer: {
             Text("Each space keeps its own tasks and lists on this device. Switching never moves anything between spaces.")
-                .font(.caption).foregroundStyle(p.muted)
+                .font(.app(.caption)).foregroundStyle(p.muted)
         }
         .confirmationDialog(pending.map { "Switch to “\($0.space.name)”?" } ?? "", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
                             titleVisibility: .visible) {
@@ -361,8 +361,8 @@ struct SyncIssuesView: View {
             if model.syncIssues.isEmpty { Text("No sync issues.").foregroundStyle(p.muted) }
             ForEach(model.syncIssues) { issue in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(issue.title).font(.headline).foregroundStyle(p.text)
-                    Text(issue.message).font(.callout).foregroundStyle(p.muted)
+                    Text(issue.title).font(.app(.headline)).foregroundStyle(p.text)
+                    Text(issue.message).font(.app(.callout)).foregroundStyle(p.muted)
                     HStack {
                         if issue.copyId != nil { Button("Compare") { comparing = issue } }
                         Button("OK") { model.workspace.store.dismissIssue(issue) }
@@ -417,7 +417,7 @@ struct NotificationSettings: View {
         Form {
             Toggle("Hide details on the lock screen", isOn: $m.lockScreenPrivacy)
             Text("With this on, reminders only say “Todelora reminder”. Reminders are scheduled on this device; the system decides the exact delivery time.")
-                .font(.caption).foregroundStyle(p.muted)
+                .font(.app(.caption)).foregroundStyle(p.muted)
             if denied { Text("Notifications are turned off for Todelora in System Settings.").foregroundStyle(p.danger) }
             Button("Allow notifications") { Task { _ = await model.notifier.requestPermission(); denied = await model.notifier.authorizationDenied() } }
         }
@@ -477,20 +477,20 @@ struct PrivacySettings: View {
             Section("On this device") {
                 Text("\(c[.task] ?? 0) tasks, \(c[.list] ?? 0) lists, \(c[.note] ?? 0) notes, \(c[.event] ?? 0) events, \(c[.tag] ?? 0) tags")
                 Text("Todelora has no ads. Its data is excluded from iCloud backup; sign-in tokens stay in the Keychain on this device only.")
-                    .font(.caption).foregroundStyle(p.muted)
+                    .font(.app(.caption)).foregroundStyle(p.muted)
             }
             // Optional usage statistics (AL1-SPEC-0011 §6): the Web and Android apps' choice and words.
             Section("Usage statistics") {
                 Toggle(isOn: Binding(get: { model.usageStatistics }, set: { model.setUsageStatistics($0) })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Share usage statistics")
-                        Text(UsageStatisticsText.explanation(platform: model.environment.platform)).font(.caption).foregroundStyle(p.muted)
+                        Text(UsageStatisticsText.explanation(platform: model.environment.platform)).font(.app(.caption)).foregroundStyle(p.muted)
                     }
                 }
                 .disabled(!model.telemetry.available)
                 .accessibilityIdentifier("UsageStatistics")
                 if !model.telemetry.available {
-                    Text("Not available in this demo or test run: nothing is recorded or sent.").font(.caption).foregroundStyle(p.muted)
+                    Text("Not available in this demo or test run: nothing is recorded or sent.").font(.app(.caption)).foregroundStyle(p.muted)
                 }
             }
             Section("To-do export") {
@@ -498,7 +498,7 @@ struct PrivacySettings: View {
                 Button("Import tasks…") { importing = true }
             }
             Section("Delete local data") {
-                Text("Type DELETE to remove everything stored on this device for the current account. Cloud data is not affected.").font(.callout)
+                Text("Type DELETE to remove everything stored on this device for the current account. Cloud data is not affected.").font(.app(.callout))
                 TextField("DELETE", text: $typed).autocorrectionDisabled()
                 Button("Delete local data", role: .destructive) { model.deleteLocalData(); typed = "" }.disabled(typed != "DELETE")
             }

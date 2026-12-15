@@ -69,12 +69,12 @@ public struct CalendarView: View {
             HStack {
                 Button { month = first.adding(months: -1); model.track(.calendarMonthNavigated(.prev)) } label: { Image(systemName: "chevron.left").frame(width: 36, height: 36) }.buttonStyle(.plain).accessibilityLabel("Previous month")
                 Spacer()
-                Text(Format.monthTitle(first)).font(.headline).foregroundStyle(p.text)
+                Text(Format.monthTitle(first)).font(.app(.headline)).foregroundStyle(p.text)
                 Spacer()
                 Button { month = first.adding(months: 1); model.track(.calendarMonthNavigated(.next)) } label: { Image(systemName: "chevron.right").frame(width: 36, height: 36) }.buttonStyle(.plain).accessibilityLabel("Next month")
             }
             .foregroundStyle(p.text)
-            HStack { ForEach(weekdays, id: \.self) { w in Text(symbols[w - 1]).font(.caption).foregroundStyle(p.muted).frame(maxWidth: .infinity) } }
+            HStack { ForEach(weekdays, id: \.self) { w in Text(symbols[w - 1]).font(.app(.caption)).foregroundStyle(p.muted).frame(maxWidth: .infinity) } }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 2) {
                 ForEach(days, id: \.self) { d in dayCell(d, inMonth: d.month == first.month) }
             }
@@ -111,7 +111,7 @@ public struct CalendarView: View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack {
                 Text(Format.relativeDay(day, today: model.today) == "Today" ? "Today · " + Format.longDay(day) : Format.longDay(day))
-                    .font(.headline).foregroundStyle(p.text)
+                    .font(.app(.headline)).foregroundStyle(p.text)
                 Spacer()
                 Menu {
                     Button("New event") { editing = newEvent(on: day) }
@@ -130,7 +130,7 @@ public struct CalendarView: View {
         // A stable order (title, then id): the store's order is not.
         let tasks = filter != .events ? model.tasks.filter { !$0.completed && $0.dueDate == d }.sorted { ($0.title, $0.id) < ($1.title, $1.id) } : []
         if events.isEmpty && tasks.isEmpty {
-            Text("Nothing planned").font(.subheadline).foregroundStyle(p.muted).padding(.vertical, Space.s)
+            Text("Nothing planned").font(.app(.subheadline)).foregroundStyle(p.muted).padding(.vertical, Space.s)
         }
         ForEach(events) { e in
             Button { editing = e } label: { eventRow(e) }.buttonStyle(.plain)
@@ -147,7 +147,7 @@ public struct CalendarView: View {
                     Image(systemName: "circle").foregroundStyle(p.task)
                     VStack(alignment: .leading) {
                         Text(t.title).foregroundStyle(p.text).lineLimit(1)
-                        Text(t.dueTime.map { Format.time($0, use24h: model.use24h) } ?? "Task").font(.caption).foregroundStyle(p.muted)
+                        Text(t.dueTime.map { Format.time($0, use24h: model.use24h) } ?? "Task").font(.app(.caption)).foregroundStyle(p.muted)
                     }
                     Spacer()
                 }
@@ -163,10 +163,10 @@ public struct CalendarView: View {
             RoundedRectangle(cornerRadius: 2).fill(p.event).frame(width: 4, height: 34)
             VStack(alignment: .leading) {
                 Text(e.title).foregroundStyle(p.text).lineLimit(1)
-                Text(timeText(e)).font(.caption).foregroundStyle(p.muted)
+                Text(timeText(e)).font(.app(.caption)).foregroundStyle(p.muted)
             }
             Spacer()
-            if e.reminderMinutes != nil { Image(systemName: "bell").font(.caption).foregroundStyle(p.muted).accessibilityLabel("Has a reminder") }
+            if e.reminderMinutes != nil { Image(systemName: "bell").font(.app(.caption)).foregroundStyle(p.muted).accessibilityLabel("Has a reminder") }
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -195,7 +195,7 @@ public struct CalendarView: View {
                 if busy.isEmpty { EmptyState(symbol: "calendar", title: "Nothing in the next 60 days", message: "Add an event with the + button.").padding(.top, 40) }
                 ForEach(busy, id: \.self) { d in
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(Format.relativeDay(d, today: model.today)).font(.subheadline.weight(.semibold)).foregroundStyle(p.muted)
+                        Text(Format.relativeDay(d, today: model.today)).font(.app(.subheadline, weight: .semibold)).foregroundStyle(p.muted)
                         items(on: d)
                     }
                     .padding(Space.m)

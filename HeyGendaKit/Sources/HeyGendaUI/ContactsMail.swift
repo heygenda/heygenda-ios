@@ -135,8 +135,8 @@ public struct ContactsView: View {
                 VStack(spacing: Space.l) {
                     EmptyState(symbol: "person.crop.circle", title: "Contacts on this device",
                                message: "Todelora can show and edit the contacts on this device. They stay in Contacts; nothing is uploaded.")
-                    Button("Allow access to Contacts") { Task { authorized = await source.requestAccess(); reload() } }.buttonStyle(.borderedProminent).tint(p.brand)
-                    Text("Microsoft 365 and Google contacts are available in the Windows app.").font(.caption).foregroundStyle(p.muted)
+                    Button("Allow access to Contacts") { Task { authorized = await source.requestAccess(); reload() } }.primaryButton()
+                    Text("Microsoft 365 and Google contacts are available in the Windows app.").font(.app(.caption)).foregroundStyle(p.muted)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if compact {
@@ -185,7 +185,7 @@ public struct ContactsView: View {
                         Avatar(contact: c, size: 36)
                         VStack(alignment: .leading) {
                             Text(c.displayName).foregroundStyle(p.text)
-                            if let e = c.emails.first?.value ?? c.phones.first?.value { Text(e).font(.caption).foregroundStyle(p.muted) }
+                            if let e = c.emails.first?.value ?? c.phones.first?.value { Text(e).font(.app(.caption)).foregroundStyle(p.muted) }
                         }
                     }
                     .contentShape(Rectangle())
@@ -225,7 +225,7 @@ struct ContactDetail: View {
                 HStack(spacing: Space.l) {
                     Avatar(contact: contact, size: 72)
                     VStack(alignment: .leading) {
-                        Text(contact.displayName).font(.title2.bold()).foregroundStyle(p.text)
+                        Text(contact.displayName).font(.app(.title2, weight: .semibold)).foregroundStyle(p.text)
                         if !contact.organization.isEmpty { Text(contact.organization).foregroundStyle(p.muted) }
                     }
                     Spacer()
@@ -246,7 +246,7 @@ struct ContactDetail: View {
 
     func field(_ label: String, _ value: String, url: URL?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label.isEmpty ? " " : label).font(.caption).foregroundStyle(p.muted)
+            Text(label.isEmpty ? " " : label).font(.app(.caption)).foregroundStyle(p.muted)
             if let url { Link(value, destination: url).foregroundStyle(p.accent) } else { Text(value).foregroundStyle(p.text).textSelection(.enabled) }
         }
     }
@@ -294,7 +294,7 @@ public struct MailUnavailableView: View {
         VStack(spacing: Space.l) {
             EmptyState(symbol: "envelope", title: "Mail isn't available on this device yet",
                        message: "Mail, mail rules and blocked senders work in the Todelora app for Windows. Your tasks, notes, calendar and tags sync here.")
-            Text("Mail tags from Windows are counted under Settings → Tags.").font(.caption).foregroundStyle(p.muted)
+            Text("Mail tags from Windows are counted under Settings → Tags.").font(.app(.caption)).foregroundStyle(p.muted)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

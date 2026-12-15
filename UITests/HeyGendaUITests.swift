@@ -134,11 +134,15 @@ final class HeyGendaUITests: XCTestCase {
         if #available(iOS 17.0, *) {
             try? app.performAccessibilityAudit(for: [.dynamicType, .sufficientElementDescription]) { issue in
                 // Navigation-bar items cap their text size and show the Large Content Viewer instead (HIG). The two-tone
-                // wordmark of the module switcher is such an item (AL1-SPEC-0026); any other Dynamic Type issue fails.
+                // wordmark of the module switcher is such an item (AL1-SPEC-0026): its name "Todelora" and its visible
+                // lowercase text "todelora" (D-046); any other issue fails, naming the element.
                 let id = issue.element?.identifier ?? "", label = issue.element?.label ?? ""
-                let barItem = issue.auditType == .dynamicType && (["module-switcher", "wordmark"].contains(id) || ["Todelora", "Switch module"].contains(label))
-                if !barItem { print("accessibility audit: \(issue.compactDescription) id=\(id) label=\(label)") }
-                return barItem
+                let barItem = issue.auditType == .dynamicType && (["module-switcher", "wordmark"].contains(id) || ["Todelora", "todelora", "Switch module"].contains(label))
+                if !barItem {
+                    // Fail with the element named, so the CI annotation says which text it is (not only the log).
+                    XCTFail("accessibility audit: \(issue.compactDescription) id=\(id) label=\(label) type=\(issue.element?.elementType.rawValue ?? 0)")
+                }
+                return true
             }
         }
     }
@@ -152,7 +156,7 @@ final class HeyGendaUITests: XCTestCase {
             ("my-day", "myday", nil), ("planned", "planned", nil), ("calendar", "planned", "calendar"), ("lists", "lists", nil),
             ("task-detail-attachment-tags", nil, "Send the workshop agenda"), ("contacts", nil, "contacts"),
             ("search", nil, "search"), ("settings", nil, "settings"), ("plan-for-me", nil, "plan"),
-            ("welcome", nil, nil), // first run: the bird on the welcome (AL1-SPEC-0026 BRAND-09)
+            ("welcome", nil, nil), // first run: the leaves symbol on the welcome (D-046, AL1-SPEC-0026 BRAND-09)
         ]
         for theme in ["light", "dark"] {
             for (name, tab, select) in shots {

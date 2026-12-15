@@ -145,10 +145,10 @@ public struct TaskListView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.title(of: source)).appFont(compact ? 28 : 22, .bold).foregroundStyle(p.text)
                     .accessibilityAddTraits(.isHeader)
-                if source == .view(.myDay) { Text(Format.longDay(model.today)).font(.subheadline).foregroundStyle(p.muted) }
+                if source == .view(.myDay) { Text(Format.longDay(model.today)).font(.app(.subheadline)).foregroundStyle(p.muted) }
             }
             Spacer()
-            Text(count == 1 ? "1 open" : "\(count) open").font(.subheadline).foregroundStyle(p.muted)
+            Text(count == 1 ? "1 open" : "\(count) open").font(.app(.subheadline)).foregroundStyle(p.muted)
             Menu {
                 Picker("Sort", selection: Binding(get: { model.sort(for: source) }, set: { model.sortByView[source.key] = $0 })) {
                     ForEach(TaskSort.allCases) { Text($0.rawValue).tag($0) }
@@ -176,7 +176,7 @@ public struct TaskListView: View {
                 ForEach(model.tags) { tag in
                     let on = tagFilter == tag.id
                     Button { tagFilter = on ? nil : tag.id } label: {
-                        Text("#" + tag.name).font(.caption)
+                        Text("#" + tag.name).font(.app(.caption))
                             .padding(.horizontal, 10).padding(.vertical, 5)
                             .background(Capsule().fill(on ? p.selected : p.raised))
                             .foregroundStyle(on ? p.accent : p.text)
@@ -555,7 +555,7 @@ public struct TaskDetailView: View {
                     }
                 }
                 if !model.canAddFiles {
-                    Text(AttachmentAccess.planNote).font(.caption).foregroundStyle(p.muted)
+                    Text(AttachmentAccess.planNote).font(.app(.caption)).foregroundStyle(p.muted)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("attachments-plan-note")
                 }
@@ -579,10 +579,10 @@ public struct TaskDetailView: View {
     func footer(_ task: TodoTask) -> some View {
         HStack {
             if let c = task.createdUtc {
-                Text("Created \(c.formatted(date: .abbreviated, time: .omitted))").font(.caption).foregroundStyle(p.muted)
+                Text("Created \(c.formatted(date: .abbreviated, time: .omitted))").font(.app(.caption)).foregroundStyle(p.muted)
             }
             if model.notesOn, let source = task.sourceNoteId, model.note(source) != nil {
-                Button("Open note") { model.route = .note(source) }.font(.caption).buttonStyle(.plain).foregroundStyle(p.accent)
+                Button("Open note") { model.route = .note(source) }.font(.app(.caption)).buttonStyle(.plain).foregroundStyle(p.accent)
             }
             Spacer()
             Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
@@ -607,7 +607,7 @@ struct AttachmentRow: View {
             Image(systemName: icon).foregroundStyle(p.accent)
             VStack(alignment: .leading) {
                 Text(attachment.fileName).lineLimit(1).foregroundStyle(p.text)
-                Text(attachment.size.map(Format.bytes) ?? "").font(.caption).foregroundStyle(p.muted)
+                Text(attachment.size.map(Format.bytes) ?? "").font(.app(.caption)).foregroundStyle(p.muted)
             }
             Spacer()
             if busy { ProgressView().controlSize(.small) }
@@ -619,14 +619,14 @@ struct AttachmentRow: View {
                     .accessibilityLabel("Share \(attachment.fileName)")
             } else if attachment.sha256 != nil, model.fileLimits.access == .unavailable {
                 // The plan has no attachments: the cloud copy can't be downloaded here (T18).
-                Text("Not on this device").font(.caption).foregroundStyle(p.muted)
+                Text("Not on this device").font(.app(.caption)).foregroundStyle(p.muted)
             } else if attachment.sha256 != nil {
                 Button("Download") {
                     busy = true
                     Task { let ok = await model.sync.downloadTaskFile(sha: attachment.sha256!); busy = false; if !ok { model.show("The file isn't in the cloud yet. Try again after the other device synced.") } }
                 }.buttonStyle(.plain).foregroundStyle(p.accent)
             } else {
-                Text("On another device").font(.caption).foregroundStyle(p.muted)
+                Text("On another device").font(.app(.caption)).foregroundStyle(p.muted)
             }
             Button { model.workspace.removeAttachment(attachment.id, from: task.id) } label: { Image(systemName: "xmark") }
                 .buttonStyle(.plain).foregroundStyle(p.muted).accessibilityLabel("Remove \(attachment.fileName)")
