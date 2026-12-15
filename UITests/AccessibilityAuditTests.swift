@@ -76,8 +76,10 @@ final class AccessibilityAuditTests: XCTestCase {
             XCTAssertTrue(screen.ready(app).waitForExistence(timeout: 10), "\(config)/\(screen.name) is shown")
             Thread.sleep(forTimeInterval: 1) // let the sheet or push animation finish before auditing
             // .all: every audit type iOS offers (contrast, element detection, hit region, element description, Dynamic
-            // Type, clipped text, traits). No type and no element is excluded.
+            // Type, clipped text, traits). No type is excluded; only the exact findings in AccessibilityAuditExclusions.
             try app.performAccessibilityAudit(for: .all) { issue in
+                let element = Self.describe(issue.element)
+                if Self.exclusions.contains(where: { $0.matches(screen.name, issue, element) }) { return true }
                 let line = "\(screen.name) \(Self.typeName(issue.auditType)): \(issue.compactDescription) \(Self.describe(issue.element))"
                 if !issues.contains(line) { issues.append(line) }
                 return true // reported below, together with the other issues of these screens

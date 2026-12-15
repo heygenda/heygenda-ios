@@ -512,7 +512,8 @@ public struct NavRow: View {
     public var body: some View {
         HStack(spacing: 10) {
             Image(systemName: symbol)
-                .font(.system(size: touch ? 17 : 15))
+                // iPhone: the body style, so the icon follows Dynamic Type like its title (SET-ACC-01); Mac: fixed.
+                .font(touch ? .body : .system(size: 15))
                 .foregroundStyle(tint ?? p.accent)
                 .frame(width: touch ? 26 : 20)
                 .accessibilityHidden(true)

@@ -372,6 +372,8 @@ public struct PlannedView: View {
                 Text(t.title).appFont(wide ? 14 : 11).lineLimit(1).truncationMode(.tail)
                     .strikethrough(t.completed)
                     .foregroundStyle(t.completed ? p.muted : p.text)
+                    // iPhone month cells: a truncated preview; the cell's label carries the full titles.
+                    .accessibilityHidden(compact && !wide)
                 Spacer(minLength: 0)
             }
             .padding(.vertical, wide ? 4 : 1).padding(.trailing, 3).padding(.leading, color == nil ? 3 : 0)
