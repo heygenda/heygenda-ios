@@ -16,7 +16,7 @@ public struct UndoAction: Identifiable {
     public let undo: () -> Void
 }
 
-/// Build-time environment. Only the dev environment exists for the Apple clients (no production deployment).
+/// Build-time environment: "dev" (the Todelora Dev app) or "prod" (D-041), named by the bundle's HeyGendaEnvironment key.
 public struct BuildEnvironment: Sendable {
     public let name: String
     /// A fixed API address (the local devserver); when nil, signed discovery of the environment is used.
@@ -26,8 +26,8 @@ public struct BuildEnvironment: Sendable {
     /// Fixture, demo, screenshot or UI-test run (HEYGENDA_FIXTURES, HEYGENDA_SCREENSHOT, HEYGENDA_PROFILE): usage
     /// statistics are unavailable and nothing is ever recorded or sent.
     public let demo: Bool
-    /// The public website of this environment (heygenda-www `environments.dev.siteUrl`): legal pages and plans. The DEV
-    /// build links only the Dev website, never production.
+    /// The public website of this environment (heygenda-www `environments.<env>.siteUrl`): legal pages and plans. The DEV
+    /// build links only the Dev website, never production; prod links todelora.com.
     public let website: URL?
     /// App Store subscriptions in the sandbox (AL1-SPEC-0002, D-036): only with HEYGENDA_STORE_BILLING=sandbox, never in
     /// demo runs. Even then nothing is offered until the server can verify App Store transactions.
@@ -35,13 +35,35 @@ public struct BuildEnvironment: Sendable {
 
     public init(name: String, fixedAPI: URL?, feedbackURL: URL?, platform: String, demo: Bool = false, website: URL? = nil,
                 storeBilling: Bool = false) {
-        self.name = name; self.fixedAPI = fixedAPI; self.feedbackURL = feedbackURL; self.platform = platform; self.demo = demo
+        self.name = name; self.feedbackURL = feedbackURL; self.platform = platform; self.demo = demo
+        // Production never talks to a fixed address (D-041): only its signed discovery.
+        self.fixedAPI = BuildEnvironment.allowsFixedAPI(name) ? fixedAPI : nil
         self.website = website ?? BuildEnvironment.website(for: name)
         self.storeBilling = storeBilling && !demo && name == "dev"
     }
 
-    /// The Dev website only; other environments have none in this build (no production links in a DEV app).
-    public static func website(for environment: String) -> URL? { environment == "dev" ? URL(string: "https://todelora.dev") : nil }
+    /// The environment named by the bundle's `HeyGendaEnvironment` key: "prod" only when it says exactly that. Anything
+    /// else (missing, empty, unknown) is "dev", never prod by accident; a PROD binary carries no Dev keys or sources, so
+    /// there it means no cloud at all (Discovery.trust(for:)).
+    public static func environmentName(bundleValue: Any?) -> String {
+        (bundleValue as? String) == "prod" ? "prod" : "dev"
+    }
+
+    /// A fixed API address (devserver, HEYGENDA_API_BASE_URL) is a DEV-only tool: never in the prod environment and never
+    /// in a binary built for prod, whatever its bundle says.
+    public static func allowsFixedAPI(_ environment: String) -> Bool {
+        environment == "dev" && Discovery.compiledEnvironment == "dev"
+    }
+
+    /// The public website of the environment: legal pages and plans. DEV links only the Dev website, prod only
+    /// todelora.com (D-041); an unknown environment has none.
+    public static func website(for environment: String) -> URL? {
+        switch environment {
+        case "dev": URL(string: "https://todelora.dev")
+        case "prod": URL(string: "https://todelora.com")
+        default: nil
+        }
+    }
 
     /// Privacy policy (AL1-SPEC-0023 §11.2 route /privacy/).
     public var privacyURL: URL? { website?.appendingPathComponent("privacy/") }
@@ -50,19 +72,25 @@ public struct BuildEnvironment: Sendable {
     /// Legal notice: the operator's identity and contact (AL1-SPEC-0023 §11.2 route /legal/).
     public var legalNoticeURL: URL? { website?.appendingPathComponent("legal/") }
 
-    public static func current(platform: String) -> BuildEnvironment {
+    /// A fixed address must be loopback or a host of the dev environment (same rule as Android CLOUD-CFG-01), and only
+    /// where a fixed address is allowed at all (allowsFixedAPI).
+    public static func fixedAPI(_ raw: String?, environment: String) -> URL? {
+        guard allowsFixedAPI(environment), let raw, let url = URL(string: raw), let host = url.host,
+              ["127.0.0.1", "localhost"].contains(host) || ["todelora.dev", "heygenda.dev", "alondra1.dev"].contains(where: { host == "api.\($0)" || host.hasSuffix("-api.\($0)") })
+        else { return nil }
+        return url
+    }
+
+    public static func current(platform: String, bundle: Bundle = .main) -> BuildEnvironment {
         let env = ProcessInfo.processInfo.environment
-        // A fixed address must be loopback or a host of the dev environment (same rule as Android CLOUD-CFG-01).
-        var fixed: URL?
-        if let raw = env["HEYGENDA_API_BASE_URL"] ?? (Bundle.main.object(forInfoDictionaryKey: "HeyGendaAPIBaseURL") as? String),
-           let url = URL(string: raw), let host = url.host,
-           ["127.0.0.1", "localhost"].contains(host) || ["todelora.dev", "heygenda.dev", "alondra1.dev"].contains(where: { host == "api.\($0)" || host.hasSuffix("-api.\($0)") }) {
-            fixed = url
-        }
+        let name = environmentName(bundleValue: bundle.object(forInfoDictionaryKey: "HeyGendaEnvironment"))
+        let fixed = fixedAPI(env["HEYGENDA_API_BASE_URL"] ?? (bundle.object(forInfoDictionaryKey: "HeyGendaAPIBaseURL") as? String), environment: name)
         let set = { (key: String) in !(env[key] ?? "").isEmpty }
         let demo = env["HEYGENDA_FIXTURES"] == "1" || set("HEYGENDA_SCREENSHOT") || set("HEYGENDA_PROFILE")
-        return BuildEnvironment(name: "dev", fixedAPI: fixed,
-                                feedbackURL: URL(string: "https://github.com/todelora/www/issues/new/choose"), platform: platform, demo: demo,
+        // Prod has no public feedback channel yet (as Android's prod flavor): Settings shows no feedback link there.
+        return BuildEnvironment(name: name, fixedAPI: fixed,
+                                feedbackURL: name == "dev" ? URL(string: "https://github.com/todelora/www/issues/new/choose") : nil,
+                                platform: platform, demo: demo,
                                 storeBilling: env["HEYGENDA_STORE_BILLING"] == "sandbox")
     }
 }
@@ -190,7 +218,7 @@ public final class AppModel {
         sync = SyncEngine(workspace: ws, api: client, space: partitions.active.tenantId)
         let cacheURL = partitions.root.appendingPathComponent("discovery-cache.json")
         let telemetryTx = telemetryTransport ?? APITelemetryTransport(api: client) {
-            if client.baseURLs.isEmpty { client.baseURLs = await EndpointResolver(cacheURL: cacheURL).resolve() }
+            if client.baseURLs.isEmpty { client.baseURLs = await EndpointResolver(environment: environment.name, cacheURL: cacheURL).resolve() }
         }
         telemetry = Telemetry(store: DefaultsTelemetryStore(prefs), transport: telemetryTx, platform: environment.platform,
                               now: now ?? Date.init, account: { client.signedIn ? client.session?.userId : nil },
@@ -284,7 +312,7 @@ public final class AppModel {
     /// joined by the link alone. Returns false for any other link.
     @discardableResult
     public func openLink(_ url: URL) -> Bool {
-        guard let token = SharedListRules.inviteToken(from: url) else { return false }
+        guard let token = SharedListRules.inviteToken(from: url, environment: environment.name) else { return false }
         shared.showInvite(token)
         return true
     }
@@ -456,7 +484,7 @@ public final class AppModel {
 
     private func configureSync() async {
         if api.baseURLs.isEmpty, api.signedIn {
-            api.baseURLs = await EndpointResolver(cacheURL: partitions.root.appendingPathComponent("discovery-cache.json")).resolve()
+            api.baseURLs = await EndpointResolver(environment: environment.name, cacheURL: partitions.root.appendingPathComponent("discovery-cache.json")).resolve()
         }
         await sync.setStatusHandler { status in
             Task { @MainActor [weak self] in self?.syncStatusChanged(status) }
@@ -472,7 +500,7 @@ public final class AppModel {
     /// Endpoints are looked up only once the user starts using the cloud (opt-in, ADR 0001).
     func ensureEndpoints() async throws {
         if api.baseURLs.isEmpty {
-            api.baseURLs = await EndpointResolver(cacheURL: partitions.root.appendingPathComponent("discovery-cache.json")).resolve()
+            api.baseURLs = await EndpointResolver(environment: environment.name, cacheURL: partitions.root.appendingPathComponent("discovery-cache.json")).resolve()
         }
         if api.baseURLs.isEmpty { throw APIError.network("The Todelora cloud can't be reached. Check the connection and try again.") }
     }

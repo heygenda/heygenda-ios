@@ -32,10 +32,43 @@ public enum Discovery {
         public let bytes: Data
     }
 
+    // A binary carries the discovery keys and sources of one environment only (like Android's flavors, OPS-ENV-01):
+    // the DEV build has no production endpoint or key, a PROD build (compiled with `-DTODELORA_PROD`, D-041) has no
+    // Dev one; scripts/check-environment.sh verifies both. The bundle's HeyGendaEnvironment key picks the environment
+    // at run time; asking for the environment the binary was not built for yields no keys and no sources (no cloud).
+    #if TODELORA_PROD
+    /// The environment this binary was compiled for.
+    public static let compiledEnvironment = "prod"
+    /// Public key of the prod discovery signer (todelora/infra discovery/trust/prod.json, D-041). Public, safe to embed.
+    public static let prodTrust = [TrustedKey(keyId: "prod-2026-1", environment: "prod", publicKeyBase64: "qkswcVQ7qIKddpFhr/IMJ4kDwev5ZxByITr0Gh7UbSE=")]
+    /// Prod discovery on todelora.com (D-041): primary, then mirror.
+    public static let prodSources = [URL(string: "https://config.todelora.com/manifest.json")!, URL(string: "https://config2.todelora.com/manifest.json")!]
+    #else
+    /// The environment this binary was compiled for.
+    public static let compiledEnvironment = "dev"
     /// Public keys of the dev environment (heygenda-infra discovery/trust/dev.json). Public, safe to embed.
     public static let devTrust = [TrustedKey(keyId: "dev-2026-1", environment: "dev", publicKeyBase64: "9866fABqc4F5q2wLZ2WgMZ0KF5AUZwXepQo5KYqGCSw=")]
     /// Dev discovery on todelora.dev (AL1-SPEC-0028 R04; the earlier config hosts no longer answer). Same key.
     public static let devSources = [URL(string: "https://config.todelora.dev/manifest.json")!, URL(string: "https://config2.todelora.dev/manifest.json")!]
+    #endif
+
+    /// The keys trusted for `environment`: only those of the environment this binary was built for, otherwise none.
+    public static func trust(for environment: String) -> [TrustedKey] {
+        #if TODELORA_PROD
+        environment == "prod" ? prodTrust : []
+        #else
+        environment == "dev" ? devTrust : []
+        #endif
+    }
+
+    /// The manifest sources of `environment`: only those of the environment this binary was built for, otherwise none.
+    public static func sources(for environment: String) -> [URL] {
+        #if TODELORA_PROD
+        environment == "prod" ? prodSources : []
+        #else
+        environment == "dev" ? devSources : []
+        #endif
+    }
 
     static let maxBytes = 64 * 1024
     static let maxValidity: TimeInterval = 90 * 86_400
@@ -111,7 +144,7 @@ public enum Discovery {
     }
 }
 
-/// Fetches and caches the dev manifest: primary, then mirror, then the last verified copy. No redirects.
+/// Fetches and caches the environment's manifest: primary, then mirror, then the last verified copy. No redirects.
 public final class EndpointResolver: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     let sources: [URL]
     let trust: [Discovery.TrustedKey]
@@ -119,8 +152,12 @@ public final class EndpointResolver: NSObject, URLSessionTaskDelegate, @unchecke
     let cacheURL: URL?
     private lazy var session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil)
 
-    public init(environment: String = "dev", sources: [URL] = Discovery.devSources, trust: [Discovery.TrustedKey] = Discovery.devTrust, cacheURL: URL?) {
-        self.environment = environment; self.sources = sources; self.trust = trust; self.cacheURL = cacheURL
+    /// Sources and keys default to those this binary carries for `environment` (none for an environment it was not
+    /// built for, so nothing resolves).
+    public init(environment: String = Discovery.compiledEnvironment, sources: [URL]? = nil, trust: [Discovery.TrustedKey]? = nil, cacheURL: URL?) {
+        self.environment = environment; self.cacheURL = cacheURL
+        self.sources = sources ?? Discovery.sources(for: environment)
+        self.trust = trust ?? Discovery.trust(for: environment)
     }
 
     public func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> URLRequest? { nil }

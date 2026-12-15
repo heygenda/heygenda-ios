@@ -115,6 +115,40 @@ jobs:
             build/storekit-tests.xcresult
           if-no-files-found: ignore
 
+  prod-config:
+    # Production configuration (D-041): the HeyGenda-Prod scheme builds for the simulator with a placeholder bundle id
+    # that exists only in this job, no signing and no secrets; the bundle must pass the prod environment check, and a
+    # build without PROD_BUNDLE_ID must fail. Nothing is archived, uploaded or kept. Kit environment tests compiled for prod.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Kit environment tests compiled for prod
+        working-directory: HeyGendaKit
+        run: swift test --scratch-path "$RUNNER_TEMP/kit-prod" -Xswiftc -DTODELORA_PROD --filter 'EnvironmentSelectionTests|BuildEnvironmentTests|DiscoveryHostTests|DiscoveryTests'
+      - name: Build HeyGenda-Prod (simulator, unsigned) and check the bundle
+        run: |
+          set -o pipefail
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          PROD_BUNDLE_ID=invalid.placeholder.todelora.ios DERIVED_DATA=build/prod-dd scripts/build-prod.sh 2>&1 | xcbeautify --renderer github-actions
+      - name: Without PROD_BUNDLE_ID the production build refuses to run
+        run: |
+          # The supported entry point (scripts/build-prod.sh) must refuse without the owner's bundle identifier.
+          if scripts/build-prod.sh > build/no-id.log 2>&1; then
+            echo "::error::scripts/build-prod.sh built without PROD_BUNDLE_ID"; exit 1
+          fi
+          grep -q "PROD_BUNDLE_ID is required" build/no-id.log || { cat build/no-id.log; echo "::error::refused for another reason"; exit 1; }
+          echo "::notice title=no-prod-bundle-id::scripts/build-prod.sh refuses without PROD_BUNDLE_ID"
+      - name: Xcode guard phase without PROD_BUNDLE_ID (diagnostic, does not fail the job)
+        run: |
+          # The Release-prod pre-build phase is an additional guard for direct xcodebuild runs; record whether it fires.
+          if xcodebuild build -project HeyGenda.xcodeproj -scheme HeyGenda-Prod -configuration Release-prod \
+               -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/prod-noid-dd" CODE_SIGNING_ALLOWED=NO \
+               'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) TODELORA_PROD' > build/xcode-no-id.log 2>&1; then
+            echo "::warning title=xcode-guard::a direct xcodebuild of Release-prod without PROD_BUNDLE_ID was not stopped by the pre-build phase"
+            grep -n -E "Require the production bundle identifier|PhaseScriptExecution|PROD_BUNDLE_ID" build/xcode-no-id.log | head -10 | sed 's/^/::notice title=xcode-guard-log::/'
+          else
+            grep -E "PROD_BUNDLE_ID is required|[Bb]undle identifier" build/xcode-no-id.log | head -3 | sed 's/^/::notice title=xcode-guard::/'
+          fi
   ui-gate:
     # Design lint (AL1-SPEC-0014 §11.3) of the mirrored HeyGendaKit against the pinned design system, with the
     # negative fixtures of the lint and of the visual comparison (same tools as todelora/macos).

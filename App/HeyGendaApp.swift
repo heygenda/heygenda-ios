@@ -23,7 +23,8 @@ struct LaunchOptions {
 }
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
-    static let refreshTask = "com.alondra1.ios.dev.sync"
+    /// `<bundle id>.sync` (Info.plist BGTaskSchedulerPermittedIdentifiers): com.alondra1.ios.dev.sync in the DEV app.
+    static let refreshTask = (Bundle.main.bundleIdentifier ?? "com.alondra1.ios.dev") + ".sync"
     @MainActor static weak var model: AppModel?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
@@ -74,6 +75,11 @@ struct HeyGendaApp: App {
     let contacts: ContactsSource
 
     init() {
+        #if TODELORA_PROD
+        // The Release-prod app target was compiled for prod; the HeyGendaKit package must be too, or it would carry
+        // no prod signer (no cloud). Build with scripts/build-prod.sh, which passes TODELORA_PROD to every target.
+        precondition(Discovery.compiledEnvironment == "prod", "HeyGendaKit was built without TODELORA_PROD: use scripts/build-prod.sh")
+        #endif
         AppTypeface.register() // bundled Manrope, process scope, before the first view (D-046)
         let options = LaunchOptions.current
         let model: AppModel
@@ -89,7 +95,10 @@ struct HeyGendaApp: App {
             contacts = FixtureContacts(Fixtures.contacts)
         } else {
             let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Alondra1")  // data folder of existing installs (D-021)
-            model = AppModel(root: support, environment: .current(platform: "ios"), secrets: KeychainSecrets(service: "com.alondra1.ios.dev"))
+            // DEV keeps the keychain service of existing installs; prod (D-041) uses its own bundle identifier.
+            let environment = BuildEnvironment.current(platform: "ios")
+            let service = environment.name == "prod" ? (Bundle.main.bundleIdentifier ?? "com.alondra1.ios.dev") : "com.alondra1.ios.dev"
+            model = AppModel(root: support, environment: environment, secrets: KeychainSecrets(service: service))
             contacts = AppleContacts()
         }
         if let t = options.theme { model.theme = t }

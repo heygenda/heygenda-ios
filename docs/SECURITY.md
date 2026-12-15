@@ -35,7 +35,7 @@ on a paid Apple Developer membership (owner decision, CTRL13-02).
 | Pasteboard | PLATFORM | Only "Copy diagnostics" writes to it (no content) | Pass |
 | Attachments | CODE-4 | Type sniffed from bytes, names sanitised, size and count limits from the server, apps and scripts never opened (share only), free plans cannot add files (T18) | Pass |
 | Dependencies | CODE-3 | One third-party package (GRDB, pinned exact version); Dependabot; gitleaks on every push | Pass |
-| Environment | RESILIENCE | DEV builds only; `scripts/check-environment.sh` fails a Mac bundle that contains a production endpoint | Pass |
+| Environment | RESILIENCE | One environment per binary (D-041): the DEV scheme carries only Dev discovery; `HeyGenda-Prod` (Release-prod, `TODELORA_PROD`) only prod, checked by `scripts/check-environment.sh <app> prod` in CI job `prod-config`; prod refuses fixed API addresses | Pass (prod: CI) |
 | Signed distribution | RESILIENCE-1 | Ad-hoc Mac signing, no notarisation; no iPhone signing team | Blocked (CTRL13-02) |
 
 ## Notes
