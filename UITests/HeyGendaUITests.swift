@@ -134,11 +134,14 @@ final class HeyGendaUITests: XCTestCase {
         if #available(iOS 17.0, *) {
             try? app.performAccessibilityAudit(for: [.dynamicType, .sufficientElementDescription]) { issue in
                 // Navigation-bar items cap their text size and show the Large Content Viewer instead (HIG). The two-tone
-                // wordmark of the module switcher is such an item (AL1-SPEC-0026); any other Dynamic Type issue fails.
+                // wordmark of the module switcher is such an item (AL1-SPEC-0026); any other issue fails, naming the element.
                 let id = issue.element?.identifier ?? "", label = issue.element?.label ?? ""
                 let barItem = issue.auditType == .dynamicType && (["module-switcher", "wordmark"].contains(id) || ["Todelora", "Switch module"].contains(label))
-                if !barItem { print("accessibility audit: \(issue.compactDescription) id=\(id) label=\(label)") }
-                return barItem
+                if !barItem {
+                    // Fail with the element named, so the CI annotation says which text it is (not only the log).
+                    XCTFail("accessibility audit: \(issue.compactDescription) id=\(id) label=\(label) type=\(issue.element?.elementType.rawValue ?? 0)")
+                }
+                return true
             }
         }
     }
