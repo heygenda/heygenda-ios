@@ -307,6 +307,7 @@ public struct TodoNavigation: View {
                 headerButton("plus", "New list") { startNaming(.newList(groupId: nil)) }.accessibilityIdentifier("nav-new-list")
                 headerButton("folder.badge.plus", "New group") { startNaming(.newGroup) }.accessibilityIdentifier("nav-new-group")
             }
+            .accessibilityElement(children: .contain).accessibilityLabel("My lists") // a named group (SET-ACC-01)
         }
     }
 
@@ -448,6 +449,7 @@ public struct TodoNavigation: View {
                     .accessibilityIdentifier("nav-shared-more")
                 }
             }
+            .accessibilityElement(children: .contain).accessibilityLabel("Shared lists") // a named group (SET-ACC-01)
         }
     }
 

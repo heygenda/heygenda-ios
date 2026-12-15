@@ -74,10 +74,12 @@ public struct SettingsView: View {
                     .onKeyPress(.downArrow) { stepPage(1) }
                     .onKeyPress(.upArrow) { stepPage(-1) }
                     .navigationSplitViewColumnWidth(230)
+                    .accessibilityElement(children: .contain).accessibilityLabel("Settings pages") // named (SET-ACC-01)
                     .onAppear { takeRequest(); sidebarFocused = true }
                     .onChange(of: model.settingsRequest) { _, _ in takeRequest() }
             } detail: {
                 SettingsPageView(page: page ?? .account).navigationTitle((page ?? .account).rawValue)
+                    .accessibilityElement(children: .contain).accessibilityLabel((page ?? .account).rawValue)
             }
         }
     }
@@ -141,7 +143,6 @@ struct FeaturesSettings: View {
                 } label: {
                     described("To-do", "Organize your tasks, lists and daily plans.")
                 }
-                .accessibilityElement(children: .combine)
                 Toggle(isOn: Binding(get: { model.features.mail }, set: { model.setModule(.mail, on: $0) })) {
                     described("Mail", "Manage your email from Todelora. Email is not available on the Mac yet: Mail shows a page that says so.")
                 }
