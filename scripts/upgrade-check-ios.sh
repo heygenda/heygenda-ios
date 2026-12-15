@@ -139,11 +139,14 @@ bundle_id() { /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$1/Info.pl
 identity() { # tree app
   echo "bundle-id $(bundle_id "$2")"
   sed -n 's/.*applicationSupportDirectory.*appendingPathComponent("\([^"]*\)").*/data-folder \1/p' "$1/App/HeyGendaApp.swift"
-  grep -o 'KeychainSecrets(service: "[^"]*")' "$1/App/HeyGendaApp.swift"
+  # The DEV Keychain service: a literal argument (older trees) or the DEV branch of `let service = … : "…"` (D-041).
+  kc="$(sed -n 's/.*KeychainSecrets(service: "\([^"]*\)").*/\1/p' "$1/App/HeyGendaApp.swift" | head -1)"
+  [ -n "$kc" ] || kc="$(sed -n 's/.*let service = .*: "\([^"]*\)" *$/\1/p' "$1/App/HeyGendaApp.swift" | head -1)"
+  [ -n "$kc" ] && echo "keychain-service $kc"
   echo "entitlements $(sed -n 's/^ *CODE_SIGN_ENTITLEMENTS: *//p' "$1/project.yml" | head -1)"
 }
 identity "$WORK/old" "$OLD_APP" > "$WORK/identity-old.txt"; identity "$REPO" "$NEW_APP" > "$WORK/identity-new.txt"
-[ "$(grep -c '^bundle-id \|^data-folder \|^KeychainSecrets' "$WORK/identity-new.txt")" -eq 3 ] || fail "release identity not found in the current tree"
+[ "$(grep -c '^bundle-id \|^data-folder \|^keychain-service ' "$WORK/identity-new.txt")" -eq 3 ] || fail "release identity not found in the current tree"
 diff -u "$WORK/identity-old.txt" "$WORK/identity-new.txt" >"$WORK/identity.diff" || { cat "$WORK/identity.diff" >&2; fail "release identity changed: an installed app would not find its data"; }
 BID="$(bundle_id "$NEW_APP")"
 FOLDER="$(sed -n 's/^data-folder //p' "$WORK/identity-new.txt")"
