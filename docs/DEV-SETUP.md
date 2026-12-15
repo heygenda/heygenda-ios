@@ -46,7 +46,12 @@ PROD_BUNDLE_ID=<owner's bundle identifier> scripts/build-prod.sh   # simulator b
   legal links go to `https://todelora.com`; Web join links `https://app.todelora.com/shared/join#…`.
 - The URL schemes list in `project.yml` is shared by both configurations (it still includes `alondra1-dev`).
 - CI job `prod-config` builds this scheme for the simulator with a placeholder identifier, no signing and no
-  secrets, and runs the prod check; it never archives or uploads.
+  secrets, and runs the prod check; it never archives or uploads. It also checks that `scripts/build-prod.sh` refuses
+  to run without `PROD_BUNDLE_ID`.
+- Build production only through `scripts/build-prod.sh` (or the archive command below with `PROD_BUNDLE_ID` set). The
+  `Release-prod` pre-build phase that should stop a direct `xcodebuild` without `PROD_BUNDLE_ID` did not stop it in CI
+  (run 49516450876); CI records whether it fires (diagnostic step) until the cause is known. A build without a bundle
+  identifier cannot be signed for a device or the store.
 
 A device archive is the owner's step, with the owner's team:
 `xcodebuild archive -project HeyGenda.xcodeproj -scheme HeyGenda-Prod -configuration Release-prod
