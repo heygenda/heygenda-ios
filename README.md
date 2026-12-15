@@ -18,6 +18,9 @@ See [docs/FEATURE-MAP.md](docs/FEATURE-MAP.md) (parity with Android and Windows)
 [docs/DELIVERY-NOTES.md](docs/DELIVERY-NOTES.md) (evidence, gaps and blockers). Mail and provider accounts are not
 available on Apple yet (owner decision required).
 
+Production build (D-041, `todelora.com`): see [docs/DEV-SETUP.md](docs/DEV-SETUP.md#production-build-d-041); the
+bundle identifier, signing and publishing are the owner's.
+
 ## Quick start
 
 Requirements: Xcode 16 or later with an iOS 17+ simulator, and [XcodeGen](https://github.com/yonaskolb/XcodeGen).

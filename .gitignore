@@ -46,3 +46,4 @@ __pycache__/
 
 # UI quality gate reports (local)
 .ui-quality/
+.build-prod/

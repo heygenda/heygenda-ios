@@ -1,5 +1,12 @@
 # Xcode project spec (XcodeGen). The .xcodeproj is generated: `xcodegen generate` (CI does this on every run).
 name: HeyGenda
+# Configurations: Debug and Release build the DEV app (unchanged, what CI builds). Release-prod builds the production
+# app (D-041) through the HeyGenda-Prod scheme and scripts/build-prod.sh: HeyGendaEnvironment=prod, display name
+# Todelora, the bundle identifier the owner supplies as PROD_BUNDLE_ID (no default, AL1-SPEC-0028 R06).
+configs:
+  Debug: debug
+  Release: release
+  Release-prod: release
 options:
   bundleIdPrefix: com.alondra1
   deploymentTarget:
@@ -30,7 +37,7 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Todelora Dev
+        CFBundleDisplayName: $(TODELORA_DISPLAY_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
@@ -42,19 +49,39 @@ targets:
         NSPhotoLibraryAddUsageDescription: Todelora saves pictures from your notes only when you ask.
         ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes: [fetch]
-        BGTaskSchedulerPermittedIdentifiers: [com.alondra1.ios.dev.sync]
+        BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).sync]
         CFBundleURLTypes:
           - CFBundleURLName: com.alondra1.links
             CFBundleURLSchemes: [todelora, alondra1, heygenda, alondra1-dev]
-        HeyGendaEnvironment: dev
+        HeyGendaEnvironment: $(TODELORA_ENVIRONMENT)
+    # A prod build without the owner's bundle identifier stops here with a clear error (DEV builds pass through).
+    preBuildScripts:
+      - name: Require the production bundle identifier
+        basedOnDependencyAnalysis: false
+        showEnvVarsInLog: false
+        script: |
+          if [ "${TODELORA_ENVIRONMENT}" = prod ] && [ -z "${PROD_BUNDLE_ID}" ]; then
+            echo "error: PROD_BUNDLE_ID is required for the Release-prod build: the owner chooses the production bundle identifier (AL1-SPEC-0028 R06, docs/DEV-SETUP.md). There is no default."
+            exit 1
+          fi
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.alondra1.ios.dev
+        TODELORA_ENVIRONMENT: dev
+        TODELORA_DISPLAY_NAME: Todelora Dev
         PRODUCT_NAME: HeyGenda
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: YES
+      configs:
+        Release-prod:
+          PRODUCT_BUNDLE_IDENTIFIER: $(PROD_BUNDLE_ID)
+          TODELORA_ENVIRONMENT: prod
+          TODELORA_DISPLAY_NAME: Todelora
+          # The app target only; the HeyGendaKit package gets TODELORA_PROD from the command line
+          # (scripts/build-prod.sh), and the app refuses to start if it did not.
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) TODELORA_PROD
   HeyGendaUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -103,3 +130,16 @@ schemes:
         - HeyGendaStoreKitTests
         - package: HeyGendaKit/HeyGendaKitTests
       gatherCoverageData: false
+  # Production app (D-041): build only, no tests; never used by CI's DEV jobs. Publishing is the owner's (D-024).
+  HeyGenda-Prod:
+    build:
+      targets:
+        HeyGenda: all
+    run:
+      config: Release-prod
+    profile:
+      config: Release-prod
+    analyze:
+      config: Release-prod
+    archive:
+      config: Release-prod

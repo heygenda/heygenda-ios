@@ -6,3 +6,5 @@ bd00e29d618134ede52862da9722789fda540669:HeyGendaKit/Tests/HeyGendaKitTests/Envi
 bd00e29d618134ede52862da9722789fda540669:HeyGendaKit/Tests/HeyGendaKitTests/EnvironmentSelectionTests.swift:generic-api-key:8
 0c04af4a7c0e1e10cc3f531b8994a76d1eb3d15d:HeyGendaKit/Tests/HeyGendaKitTests/EnvironmentSelectionTests.swift:generic-api-key:44
 0c04af4a7c0e1e10cc3f531b8994a76d1eb3d15d:HeyGendaKit/Tests/HeyGendaKitTests/EnvironmentSelectionTests.swift:generic-api-key:8
+# Reviewed false positive: the production discovery public key (Ed25519, public, infra discovery/trust/prod.json) in tests.
+# Same public key, mirrored into the kit on candidates/a11y-audit (todelora/macos 603824f).

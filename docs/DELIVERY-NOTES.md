@@ -127,6 +127,20 @@ is sold. Details: [FEATURE-MAP.md](FEATURE-MAP.md) CLOUD-STORE-01.
   binds it to the account and space, and takes App Store Server Notifications V2 (renewal, refund, revocation). Until it
   exists `ServerStoreVerifier` reports not ready and no purchase is offered.
 
+## Production build configuration (2026-12-15, AL1-SPEC-0022 Native, D-041)
+
+- `Release-prod` configuration and `HeyGenda-Prod` scheme: `HeyGendaEnvironment=prod`, display name "Todelora", bundle
+  id `$(PROD_BUNDLE_ID)`. `PROD_BUNDLE_ID=<owner's id> scripts/build-prod.sh` builds the simulator app unsigned with
+  `TODELORA_PROD` passed to the kit, then runs `scripts/check-environment.sh <app> prod` (prod signer `prod-2026-1`,
+  `config.todelora.com` / `config2.todelora.com`, no Dev endpoint). Without `PROD_BUNDLE_ID` the script refuses; there
+  is no default (AL1-SPEC-0028 R06). See `docs/DEV-SETUP.md` for the device archive command (owner's team).
+- CI job `prod-config`: the same build with a placeholder identifier, no signing, no secrets; it never archives or
+  uploads. The Xcode pre-build guard did not stop a direct `xcodebuild` without the id in CI; it is recorded as a
+  diagnostic step and production is built only through the script.
+- The DEV app (`com.alondra1.ios.dev`, "Todelora Dev") is unchanged; the update-over-install check passes on it.
+- Owner inputs, not in this repository: the production bundle identifier, signing team and provisioning, App Store
+  Connect listing and submission (D-024).
+
 ## Evidence
 
 | Check | Result | Where |
