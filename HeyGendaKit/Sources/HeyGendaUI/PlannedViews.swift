@@ -264,8 +264,9 @@ public struct PlannedView: View {
                 Button { openDay(d) } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         dayNumber(d, isToday: isToday, inMonth: inMonth)
-                        // Read as part of the cell's label; the chips themselves are not separate elements.
-                        ForEach(shown) { e in chip(e, colors[e.task.id], wide: false).accessibilityHidden(true) }
+                        // A marker per task, not a title cut to a few letters (accessibility audit: text clipped); the
+                        // titles are read as part of the cell's label and shown in full in the day's list.
+                        ForEach(shown) { e in marker(e, colors[e.task.id]) }
                         if more > 0 { moreText(more).accessibilityHidden(true) }
                         Spacer(minLength: 0)
                     }
@@ -361,6 +362,16 @@ public struct PlannedView: View {
             .compactMap { $0 }.joined(separator: ", ")
     }
 
+    /// iPhone month cell: a task as a short bar in its color tag (else the accent token), subdued when completed.
+    func marker(_ e: PlannedCalendar.Entry, _ color: ColorTag?) -> some View {
+        Capsule()
+            .fill(color.map(p.color) ?? p.accent)
+            .frame(height: 4)
+            .opacity(e.task.completed ? 0.4 : 1)
+            .padding(.vertical, 2)
+            .accessibilityHidden(true)
+    }
+
     func chip(_ e: PlannedCalendar.Entry, _ color: ColorTag?, wide: Bool) -> some View {
         let t = e.task
         let time = t.dueTime.map { Format.time($0, use24h: model.use24h) }
@@ -372,8 +383,6 @@ public struct PlannedView: View {
                 Text(t.title).appFont(wide ? 14 : 11).lineLimit(1).truncationMode(.tail)
                     .strikethrough(t.completed)
                     .foregroundStyle(t.completed ? p.muted : p.text)
-                    // iPhone month cells: a truncated preview; the cell's label carries the full titles.
-                    .accessibilityHidden(compact && !wide)
                 Spacer(minLength: 0)
             }
             .padding(.vertical, wide ? 4 : 1).padding(.trailing, 3).padding(.leading, color == nil ? 3 : 0)

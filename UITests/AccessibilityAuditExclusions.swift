@@ -49,6 +49,7 @@ extension AccessibilityAuditTests {
         visible("planned-month", "'Filter'", "large-calendar.png"),
         visible("lists", "'🛒 Groceries'", "large-lists.png"),
         visible("plan-guest", "'Unlock Magic with a Todelora account'", "large-plan-for-me.png"),
+        visible("task", "'Repeat'", "large-task-detail-attachment-tags.png"),
     ]
 
     static let contrasts: [AuditExclusion] = [
@@ -65,6 +66,7 @@ extension AccessibilityAuditTests {
         contrast("lists", "'MY LISTS'", "text-muted on chrome 5.4:1 light, 9.1:1 dark"),
         contrast("lists", "'SHARED LISTS'", "text-muted on chrome 5.4:1 light, 9.1:1 dark"),
         contrast("lists", "'🚀 Launch'", "text on chrome 11.5:1 light, 14.6:1 dark"),
+        contrast("lists", "'Reviews'", "text on chrome 11.5:1 light, 14.6:1 dark"),
         contrast("task", "'Tags'", "text on panel 12.2:1 light, 12.7:1 dark"),
         contrast("task", "'Edit'", "accent on panel 5.6:1 light, 8.4:1 dark"),
         contrast("task", "'Remind me'", "text on panel 12.2:1 light, 12.7:1 dark"),
@@ -95,6 +97,10 @@ extension AccessibilityAuditTests {
               description: "Dynamic Type font sizes are unsupported"),
         drawn("settings", .textClipped, "-", "List cell content reported without an element", description: "Text clipped"),
         drawn("lists", .textClipped, "-", "List cell content reported without an element", description: "Text clipped"),
+        drawn("lists", .dynamicType, "-", "List cell content reported without an element",
+              description: "Dynamic Type font sizes are unsupported"),
+        drawn("lists", .dynamicType, "-", "List cell content reported without an element",
+              description: "Dynamic Type font sizes are partially unsupported"),
         drawn("lists", .contrast, "-", "List content reported without an element", description: "Contrast failed"),
     ]
 }
