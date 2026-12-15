@@ -1,0 +1,57 @@
+name: upgrade-check
+
+# Update over an existing install on the iPhone (AL1-SPEC-0028 Tests): the current Simulator app installed over the
+# pre-rename build keeps the local data and settings that build wrote. See docs/TESTING.md and
+# scripts/upgrade-check-ios.sh. No secrets, no signing, no caches.
+on:
+  push:
+    branches: [main, 'candidates/**']
+  workflow_dispatch:
+    inputs:
+      old:
+        description: Old commit to update from
+        default: 4fc2837
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upgrade-check-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  iphone-upgrade:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the old commit is exported with git archive
+      - name: Tools
+        run: |
+          xcodebuild -version
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+      - name: Update over an existing install (old build -> this commit)
+        env:
+          UPGRADE_WORK: ${{ runner.temp }}/upgrade-check
+          OLD_COMMIT: ${{ github.event.inputs.old || '4fc2837' }}
+        run: scripts/upgrade-check-ios.sh "$OLD_COMMIT"
+      - name: Say why the check failed (readable without the logs)
+        if: failure()
+        run: |
+          f="$RUNNER_TEMP/upgrade-check/report.md"
+          [ -f "$f" ] && grep -E '^\*\*FAIL' "$f" | sed 's/^/::error title=upgrade-check::/' || echo "::error title=upgrade-check::no report (see the step log)"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: iphone-upgrade-check
+          path: |
+            ${{ runner.temp }}/upgrade-check/*.txt
+            ${{ runner.temp }}/upgrade-check/*.md
+            ${{ runner.temp }}/upgrade-check/*.png
+            ${{ runner.temp }}/upgrade-check/*.plist
+            ${{ runner.temp }}/upgrade-check/*.json
+            ${{ runner.temp }}/upgrade-check/*.log
+            ${{ runner.temp }}/upgrade-check/*.diff
+          if-no-files-found: ignore
