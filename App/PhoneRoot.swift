@@ -91,18 +91,19 @@ struct PhoneRoot: View {
         .onChange(of: model.route) { _, r in route(r) }
         .sharedInvites { model.settingsRequest = .account; showSettings = true }
         .onChange(of: model.shared.openRequest) { _, id in if id != nil { module = nil; tab = .lists } }
-        .sheet(item: $module) { m in moduleSheet(m).environment(model).environment(\.palette, p).preferredColorScheme(model.theme.colorScheme) }
+        // Presented sheets do not inherit the tab view's tint: each gets the link token (D-046), not system blue.
+        .sheet(item: $module) { m in moduleSheet(m).environment(model).environment(\.palette, p).tint(p.accent).preferredColorScheme(model.theme.colorScheme) }
         .sheet(isPresented: $showSearch) {
             NavigationStack { SearchSheet { hit in showSearch = false; open(hit) } }
-                .environment(model).environment(\.palette, p).preferredColorScheme(model.theme.colorScheme)
+                .environment(model).environment(\.palette, p).tint(p.accent).preferredColorScheme(model.theme.colorScheme)
         }
         .sheet(isPresented: $showSettings) {
             NavigationStack { SettingsView(compact: true).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showSettings = false } } } }
-                .environment(model).environment(\.palette, p).preferredColorScheme(model.theme.colorScheme)
+                .environment(model).environment(\.palette, p).tint(p.accent).preferredColorScheme(model.theme.colorScheme)
         }
-        .sheet(isPresented: $showPlan) { PlanForMeView().environment(model).environment(\.palette, p).preferredColorScheme(model.theme.colorScheme) }
+        .sheet(isPresented: $showPlan) { PlanForMeView().environment(model).environment(\.palette, p).tint(p.accent).preferredColorScheme(model.theme.colorScheme) }
         .fullScreenCover(isPresented: Binding(get: { !model.onboarded }, set: { _ in })) {
-            WelcomeView().environment(model).environment(\.palette, p).preferredColorScheme(model.theme.colorScheme)
+            WelcomeView().environment(model).environment(\.palette, p).tint(p.accent).preferredColorScheme(model.theme.colorScheme)
         }
     }
 
@@ -218,7 +219,7 @@ struct ListsTab: View {
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { settingsPage = nil } } }
                 }
-                .environment(model).environment(\.palette, model.palette).preferredColorScheme(model.theme.colorScheme)
+                .environment(model).environment(\.palette, model.palette).tint(model.palette.accent).preferredColorScheme(model.theme.colorScheme)
             }
     }
 }
@@ -250,7 +251,7 @@ struct NotesTab: View {
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showScopes = false } } }
                 }
-                .environment(model).environment(\.palette, p)
+                .environment(model).environment(\.palette, p).tint(p.accent)
                 .presentationDetents([.medium, .large])
             }
     }
