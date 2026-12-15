@@ -243,7 +243,9 @@ struct AccountSettings: View {
                 Section {
                     Text("By continuing you agree to the Terms of Service and acknowledge the Privacy Policy.").font(.app(.caption)).foregroundStyle(p.muted)
                     LegalLinks()
-                    Text("Development build: connects to the Todelora Dev cloud only.").font(.app(.caption)).foregroundStyle(p.muted)
+                    if model.environment.name == "dev" {
+                        Text("Development build: connects to the Todelora Dev cloud only.").font(.app(.caption)).foregroundStyle(p.muted)
+                    }
                 }
             }
             if let error { Section { Text(error).foregroundStyle(p.danger) } }

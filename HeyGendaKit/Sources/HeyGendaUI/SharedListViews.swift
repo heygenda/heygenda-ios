@@ -809,6 +809,7 @@ struct SharedCreateSheet: View {
 
 /// Join with the code (or the whole link) from the invitation email; shows the invitation before joining.
 struct SharedJoinSheet: View {
+    @Environment(AppModel.self) var model
     @Environment(\.palette) var p
     @Environment(\.dismiss) var dismiss
     @State private var text = ""
@@ -827,8 +828,8 @@ struct SharedJoinSheet: View {
                         Text("Paste the code or the link from the invitation email. Sign in with the address it was sent to.")
                     }
                     Section {
-                        Button("Show the invitation") { token = SharedListRules.token(fromPasted: text) }
-                            .disabled(SharedListRules.token(fromPasted: text) == nil)
+                        Button("Show the invitation") { token = SharedListRules.token(fromPasted: text, environment: model.environment.name) }
+                            .disabled(SharedListRules.token(fromPasted: text, environment: model.environment.name) == nil)
                     }
                 }
                 .formStyle(.grouped)

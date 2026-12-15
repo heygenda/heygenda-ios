@@ -115,6 +115,31 @@ jobs:
             build/storekit-tests.xcresult
           if-no-files-found: ignore
 
+  prod-config:
+    # Production configuration (D-041): the HeyGenda-Prod scheme builds for the simulator with a placeholder bundle id
+    # that exists only in this job, no signing and no secrets; the bundle must pass the prod environment check, and a
+    # build without PROD_BUNDLE_ID must fail. Nothing is archived, uploaded or kept. Kit environment tests compiled for prod.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Kit environment tests compiled for prod
+        working-directory: HeyGendaKit
+        run: swift test --scratch-path "$RUNNER_TEMP/kit-prod" -Xswiftc -DTODELORA_PROD --filter 'EnvironmentSelectionTests|BuildEnvironmentTests|DiscoveryHostTests|DiscoveryTests'
+      - name: Build HeyGenda-Prod (simulator, unsigned) and check the bundle
+        run: |
+          set -o pipefail
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          PROD_BUNDLE_ID=invalid.placeholder.todelora.ios DERIVED_DATA=build/prod-dd scripts/build-prod.sh 2>&1 | xcbeautify --renderer github-actions
+      - name: Without PROD_BUNDLE_ID the build fails
+        run: |
+          if xcodebuild build -project HeyGenda.xcodeproj -scheme HeyGenda-Prod -configuration Release-prod \
+               -destination 'generic/platform=iOS Simulator' -derivedDataPath build/prod-dd CODE_SIGNING_ALLOWED=NO \
+               'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) TODELORA_PROD' > build/no-id.log 2>&1; then
+            echo "::error::Release-prod built without PROD_BUNDLE_ID"; exit 1
+          fi
+          grep -E "PROD_BUNDLE_ID is required|[Bb]undle identifier" build/no-id.log | head -3 | sed 's/^/::notice title=no-prod-bundle-id::/'
+          grep -qE "PROD_BUNDLE_ID is required|[Bb]undle identifier" build/no-id.log || { tail -30 build/no-id.log; echo "::error::failed for another reason"; exit 1; }
+
   ui-gate:
     # Design lint (AL1-SPEC-0014 §11.3) of the mirrored HeyGendaKit against the pinned design system, with the
     # negative fixtures of the lint and of the visual comparison (same tools as todelora/macos).
