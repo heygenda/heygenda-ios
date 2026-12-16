@@ -104,10 +104,9 @@ public struct TaskListView: View {
                         empty.padding(.top, 60)
                     }
                     ForEach(items) { t in
-                        TaskRow(task: t, showList: !isList, selected: selection == t.id)
+                        TaskRow(task: t, showList: !isList, selected: selection == t.id) { selection = t.id }
                             .onTapGesture { selection = t.id }
                             .contextMenu { TaskMenu(task: t) }
-                            .accessibilityAction(named: "Open") { selection = t.id }
                             #if os(macOS)
                             .draggable(t.id)
                             #endif
@@ -115,6 +114,7 @@ public struct TaskListView: View {
                 }
                 .padding(.horizontal, compact ? Space.screen - 4 : Space.l)
                 .padding(.bottom, 90)
+                .accessibilityElement(children: .contain).accessibilityLabel("Tasks") // a named group (SET-ACC-01)
             }
             .scrollDismissesKeyboard(.interactively)
         }
@@ -149,25 +149,46 @@ public struct TaskListView: View {
             }
             Spacer()
             Text(count == 1 ? "1 open" : "\(count) open").font(.app(.subheadline)).foregroundStyle(p.muted)
-            Menu {
-                Picker("Sort", selection: Binding(get: { model.sort(for: source) }, set: { model.sortByView[source.key] = $0 })) {
-                    ForEach(TaskSort.allCases) { Text($0.rawValue).tag($0) }
-                }
-                if source == .view(.all) || isList {
-                    Picker("Show", selection: Binding(get: { model.statusFilter }, set: { model.statusFilter = $0 })) {
-                        ForEach(StatusFilter.allCases) { Text($0.rawValue + " tasks").tag($0) }
-                    }
-                }
-            } label: {
-                Image(systemName: "arrow.up.arrow.down").foregroundStyle(p.text).frame(width: 36, height: 36)
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .accessibilityLabel("Sort and filter")
+            sortControls
         }
         .padding(.horizontal, compact ? Space.screen : Space.l)
         .padding(.top, compact ? Space.s : Space.l)
         .padding(.bottom, Space.m)
+    }
+
+    var sortPicker: some View {
+        Picker("Sort", selection: Binding(get: { model.sort(for: source) }, set: { model.sortByView[source.key] = $0 })) {
+            ForEach(TaskSort.allCases) { Text($0.rawValue).tag($0) }
+        }
+    }
+
+    var showPicker: some View {
+        Picker("Show", selection: Binding(get: { model.statusFilter }, set: { model.statusFilter = $0 })) {
+            ForEach(StatusFilter.allCases) { Text($0.rawValue + " tasks").tag($0) }
+        }
+    }
+
+    @ViewBuilder var sortControls: some View {
+        #if os(macOS)
+        // Mac: native pop-up pickers. A SwiftUI Menu here reached VoiceOver as a pop-up button without description or
+        // press action (accessibility audit, SET-ACC-01).
+        HStack(spacing: Space.s) {
+            sortPicker.labelsHidden().help("Sort")
+            if source == .view(.all) || isList { showPicker.labelsHidden().help("Show") }
+        }
+        .pickerStyle(.menu)
+        .fixedSize()
+        #else
+        Menu {
+            sortPicker
+            if source == .view(.all) || isList { showPicker }
+        } label: {
+            Image(systemName: "arrow.up.arrow.down").foregroundStyle(p.text).frame(width: 36, height: 36)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .accessibilityLabel("Sort and filter")
+        #endif
     }
 
     var tagChips: some View {
@@ -322,7 +343,7 @@ public struct TaskDetailView: View {
                             var t = task; var s = t.subtasks
                             s[i].completed.toggle(); s[i].completedUtc = s[i].completed ? model.now : nil
                             t.subtasks = s; model.workspace.save(t)
-                        } label: { Image(systemName: step.completed ? "checkmark.circle.fill" : "circle").foregroundStyle(step.completed ? p.task : p.muted) }
+                        } label: { Image(systemName: step.completed ? "checkmark.circle.fill" : "circle").foregroundStyle(step.completed ? p.task : p.muted).touchTarget() }
                             .buttonStyle(.plain).accessibilityLabel(step.completed ? "Uncheck step \(step.title)" : "Check step \(step.title)")
                         Text(step.title).strikethrough(step.completed).foregroundStyle(step.completed ? p.muted : p.text)
                         Spacer()
@@ -382,7 +403,7 @@ public struct TaskDetailView: View {
                 } else {
                     Button("Add time") { var t = task; t.dueTime = LocalTime(hour: 9, minute: 0); model.workspace.save(t) }.buttonStyle(.plain).foregroundStyle(p.accent)
                 }
-                Button { var t = task; t.dueDate = nil; t.dueTime = nil; t.recurrence = nil; model.workspace.save(t) } label: { Image(systemName: "xmark.circle.fill") }
+                Button { var t = task; t.dueDate = nil; t.dueTime = nil; t.recurrence = nil; model.workspace.save(t) } label: { Image(systemName: "xmark.circle.fill").touchTarget() }
                     .buttonStyle(.plain).foregroundStyle(p.muted).accessibilityLabel("Remove due date")
             } else {
                 Menu {
@@ -404,7 +425,7 @@ public struct TaskDetailView: View {
             Image(systemName: "play.circle").frame(width: 24).foregroundStyle(task.startDate != nil ? p.accent : p.muted)
             if task.startDate != nil {
                 DatePicker("Starts", selection: dateBinding(task, \.startDate), displayedComponents: .date)
-                Button { var t = task; t.startDate = nil; model.workspace.save(t) } label: { Image(systemName: "xmark.circle.fill") }
+                Button { var t = task; t.startDate = nil; model.workspace.save(t) } label: { Image(systemName: "xmark.circle.fill").touchTarget() }
                     .buttonStyle(.plain).foregroundStyle(p.muted).accessibilityLabel("Remove start date")
             } else {
                 Button("Add start date") { var t = task; t.startDate = model.today; model.workspace.save(t) }.buttonStyle(.plain).foregroundStyle(p.text)
@@ -478,7 +499,7 @@ public struct TaskDetailView: View {
                                 }
                                 model.workspace.save(t)
                             }))
-                        Button { var t = task; t.reminders.removeAll { $0.id == r.id }; model.workspace.save(t) } label: { Image(systemName: "xmark.circle.fill") }
+                        Button { var t = task; t.reminders.removeAll { $0.id == r.id }; model.workspace.save(t) } label: { Image(systemName: "xmark.circle.fill").touchTarget() }
                             .buttonStyle(.plain).foregroundStyle(p.muted).accessibilityLabel("Remove reminder")
                     }
                     .padding(.horizontal, Space.l).frame(minHeight: 48)
@@ -648,27 +669,42 @@ struct AttachmentRow: View {
     }
 }
 
-/// Wrapping layout for chips.
+/// Wrapping layout for chips and a task's metadata: items keep their ideal size (never wider than the row), wrap onto
+/// the next line when the row is full, and are centered vertically in their line.
 public struct FlowLayout: Layout {
     var spacing: CGFloat
     public init(spacing: CGFloat = 6) { self.spacing = spacing }
+
+    /// Lines of (subview index, size), each with its height.
+    func lines(_ width: CGFloat, _ subviews: Subviews) -> [(items: [(Int, CGSize)], height: CGFloat)] {
+        var lines: [(items: [(Int, CGSize)], height: CGFloat)] = [([], 0)]
+        var x: CGFloat = 0
+        for (i, s) in subviews.enumerated() {
+            var size = s.sizeThatFits(.unspecified)
+            if size.width > width { size = s.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+            if x + size.width > width, x > 0 { lines.append(([], 0)); x = 0 }
+            lines[lines.count - 1].items.append((i, size))
+            lines[lines.count - 1].height = max(lines[lines.count - 1].height, size.height)
+            x += size.width + spacing
+        }
+        return lines
+    }
+
     public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 320
-        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0
-        for s in subviews {
-            let size = s.sizeThatFits(.unspecified)
-            if x + size.width > width, x > 0 { x = 0; y += row + spacing; row = 0 }
-            x += size.width + spacing; row = max(row, size.height)
-        }
-        return CGSize(width: width, height: y + row)
+        let all = lines(width, subviews)
+        return CGSize(width: width, height: all.map(\.height).reduce(0, +) + spacing * CGFloat(max(all.count - 1, 0)))
     }
+
     public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
-        for s in subviews {
-            let size = s.sizeThatFits(.unspecified)
-            if x + size.width > bounds.maxX, x > bounds.minX { x = bounds.minX; y += row + spacing; row = 0 }
-            s.place(at: CGPoint(x: x, y: y), proposal: .unspecified)
-            x += size.width + spacing; row = max(row, size.height)
+        var y = bounds.minY
+        for line in lines(bounds.width, subviews) {
+            var x = bounds.minX
+            for (i, size) in line.items {
+                subviews[i].place(at: CGPoint(x: x, y: y + (line.height - size.height) / 2), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += line.height + spacing
         }
     }
 }

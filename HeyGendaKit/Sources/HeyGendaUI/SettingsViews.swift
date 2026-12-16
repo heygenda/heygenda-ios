@@ -141,7 +141,6 @@ struct FeaturesSettings: View {
                 } label: {
                     described("To-do", "Organize your tasks, lists and daily plans.")
                 }
-                .accessibilityElement(children: .combine)
                 Toggle(isOn: Binding(get: { model.features.mail }, set: { model.setModule(.mail, on: $0) })) {
                     described("Mail", "Manage your email from Todelora. Email is not available on the Mac yet: Mail shows a page that says so.")
                 }
@@ -161,7 +160,7 @@ struct FeaturesSettings: View {
 
     func described(_ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title)
+            Text(title).foregroundStyle(p.text)
             Text(detail).font(.app(.caption)).foregroundStyle(p.muted)
         }
     }
@@ -542,8 +541,13 @@ struct AboutSettings: View {
                     Text("Development and test version").foregroundStyle(p.muted)
                 }
             }
-            LabeledContent("Version", value: (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "dev")
-            LabeledContent("Environment", value: model.environment.name)
+            // Text and text-muted tokens rather than the system's secondary color for the values.
+            LabeledContent {
+                Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "dev").foregroundStyle(p.muted)
+            } label: { Text("Version").foregroundStyle(p.text) }
+            LabeledContent {
+                Text(model.environment.name).foregroundStyle(p.muted)
+            } label: { Text("Environment").foregroundStyle(p.text) }
             Button(copied ? "Copied" : "Copy diagnostics") {
                 #if canImport(UIKit)
                 UIPasteboard.general.string = model.diagnostics()

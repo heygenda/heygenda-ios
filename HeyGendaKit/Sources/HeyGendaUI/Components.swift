@@ -109,7 +109,10 @@ public struct TaskRow: View {
     let task: TodoTask
     var showList = true
     var selected = false
-    public init(task: TodoTask, showList: Bool = true, selected: Bool = false) { self.task = task; self.showList = showList; self.selected = selected }
+    var open: (() -> Void)?
+    public init(task: TodoTask, showList: Bool = true, selected: Bool = false, open: (() -> Void)? = nil) {
+        self.task = task; self.showList = showList; self.selected = selected; self.open = open
+    }
 
     public var body: some View {
         let list = model.list(task.listId)
@@ -136,7 +139,9 @@ public struct TaskRow: View {
             }
         }
         .contentShape(Rectangle())
-        .accessibilityElement(children: .contain)
+        // One accessibility element per card (SET-ACC-01): VoiceOver reads the task once and offers its actions.
+        .taskCardAccessibility(task, details: TaskCardText.details(task, model: model, showList: showList), open: open,
+                               complete: { model.complete(task) }, star: { model.workspace.toggleImportant(task.id) })
     }
 
     @ViewBuilder func meta(_ list: TaskList?) -> some View {
@@ -146,7 +151,8 @@ public struct TaskRow: View {
         let overdue = TaskRules.isOverdue(task, now: model.now, zone: model.zone)
         let parts: [String] = [task.myDayDate == today ? "My Day" : nil, showList ? list?.name : nil].compactMap { $0 }
         if !parts.isEmpty || task.dueDate != nil || progress.total > 0 || !tags.isEmpty || task.recurrence != nil || !task.attachments.isEmpty {
-            HStack(spacing: 6) {
+            // Wraps onto a second line instead of truncating its parts ("Toda…"), at every text size (SET-ACC-01).
+            FlowLayout(spacing: 6) {
                 if !parts.isEmpty { Text(parts.joined(separator: " · ")).foregroundStyle(p.muted) }
                 if let due = task.dueDate {
                     Label {
@@ -158,8 +164,10 @@ public struct TaskRow: View {
                 if !task.reminders.isEmpty { Image(systemName: "bell").foregroundStyle(p.muted).accessibilityLabel("Has reminders") }
                 if !task.attachments.isEmpty { Image(systemName: "paperclip").foregroundStyle(p.muted).accessibilityLabel("Has attachments") }
                 if progress.total > 0 {
-                    ProgressView(value: Double(progress.done), total: Double(progress.total)).tint(p.task).frame(width: 36)
-                    Text("\(progress.done) of \(progress.total)").foregroundStyle(p.muted)
+                    HStack(spacing: 6) {
+                        ProgressView(value: Double(progress.done), total: Double(progress.total)).tint(p.task).frame(width: 36)
+                        Text("\(progress.done) of \(progress.total)").foregroundStyle(p.muted)
+                    }
                 }
                 ForEach(tags.prefix(3)) { t in Text("#" + t.name).foregroundStyle(p.accent) }
             }
@@ -184,7 +192,9 @@ public struct Composer: View {
                 .textFieldStyle(.plain)
                 .focused($focused)
                 .onSubmit(submit)
-                .accessibilityLabel("New task title")
+                // Named by its visible placeholder (label in name), found by UI tests as "composer".
+                .accessibilityLabel(placeholder)
+                .accessibilityIdentifier("composer")
             if !text.trimmingCharacters(in: .whitespaces).isEmpty {
                 Button("Add", action: submit).buttonStyle(.plain).foregroundStyle(p.accent).fontWeight(.semibold)
             }
@@ -322,5 +332,52 @@ public struct IconButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .help(label)
+    }
+}
+
+/// The spoken text of a task card (SET-ACC-01): the title as its label, then as its value My Day and list, due date and
+/// time, repeat, reminders, attachments, steps, tags and importance, so a task is one accessibility element instead of
+/// a dozen small ones. VoiceOver reads the label, then the value; the label is the visible title (label in name).
+public enum TaskCardText {
+    @MainActor public static func details(_ task: TodoTask, model: AppModel, showList: Bool = true, dueText: String? = nil) -> String {
+        let today = model.today
+        var parts: [String] = []
+        if task.myDayDate == today { parts.append("My Day") }
+        if showList, let list = model.list(task.listId) { parts.append(list.name) }
+        if let text = dueText {
+            if !text.isEmpty { parts.append(text) }
+        } else if let due = task.dueDate {
+            let when = Format.relativeDay(due, today: today) + (task.dueTime.map { " " + Format.time($0, use24h: model.use24h) } ?? "")
+            parts.append((TaskRules.isOverdue(task, now: model.now, zone: model.zone) ? "overdue, due " : "due ") + when)
+        }
+        if task.recurrence != nil { parts.append("repeats") }
+        if !task.reminders.isEmpty { parts.append("has reminders") }
+        if !task.attachments.isEmpty { parts.append("has attachments") }
+        let progress = task.stepProgress
+        if progress.total > 0 { parts.append("\(progress.done) of \(progress.total) steps") }
+        let tags = model.tags(on: "task", task.id)
+        if !tags.isEmpty { parts.append(tags.map { "#" + $0.name }.joined(separator: " ")) }
+        if task.important { parts.append("important") }
+        if task.completed { parts.append("completed") }
+        return parts.joined(separator: ", ")
+    }
+}
+
+public extension View {
+    /// Makes a task card one accessibility element: title and details, a button whose default action opens the task, and the
+    /// card's own buttons as named actions (complete, importance). Identifier "task-card" for UI tests.
+    @ViewBuilder func taskCardAccessibility(_ task: TodoTask, details: String, open: (() -> Void)?,
+                                            complete: (() -> Void)?, star: (() -> Void)?) -> some View {
+        self
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(task.title)
+            .accessibilityValue(details)
+            .accessibilityAddTraits(open != nil ? .isButton : [])
+            .accessibilityIdentifier("task-card")
+            .accessibilityAction { open?() }
+            .accessibilityActions {
+                if let complete { Button(task.completed ? "Mark as not completed" : "Complete", action: complete) }
+                if let star { Button(task.important ? "Remove importance" : "Mark as important", action: star) }
+            }
     }
 }

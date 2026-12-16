@@ -24,7 +24,7 @@ final class HeyGendaUITests: XCTestCase {
         let app = launch()
         for title in ["My Day", "Planned", "Lists"] { XCTAssertTrue(app.tabBars.buttons[title].exists, title) }
         XCTAssertFalse(app.tabBars.buttons["Notes"].exists)
-        XCTAssertTrue(app.staticTexts["Send the workshop agenda"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.taskCard("Send the workshop agenda").waitForExistence(timeout: 5))
         app.buttons["module-switcher"].tap()
         XCTAssertTrue(app.buttons["Calendar"].waitForExistence(timeout: 2))
         XCTAssertFalse(app.buttons["Mail"].exists)
@@ -36,12 +36,13 @@ final class HeyGendaUITests: XCTestCase {
     func testQuickAddCompleteAndUndo() {
         // Undo stays 30 s here: on a loaded simulator the 5-second toast could vanish between finding and tapping it.
         let app = launch(extra: ["HEYGENDA_UNDO_SECONDS": "30"])
-        let field = app.textFields["New task title"]
+        let field = app.textFields["composer"] // named by its visible placeholder
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("Call the plumber\n")
-        XCTAssertTrue(app.staticTexts["Call the plumber"].waitForExistence(timeout: 10))
-        app.buttons.matching(identifier: "Complete").firstMatch.tap()
+        let card = app.taskCard("Call the plumber")
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.tapCheckbox() // the card is one element; its checkbox is the card's leading 44 points
         // Shared CI simulators can be slow; the toast itself stays for several seconds.
         XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 10), "Undo after completing")
         app.buttons["Undo"].tap()
@@ -109,7 +110,7 @@ final class HeyGendaUITests: XCTestCase {
     func testPlannedListAndMonth() {
         let app = launch(tab: "planned")
         XCTAssertTrue(app.buttons["Previous day"].waitForExistence(timeout: 5), "List is the phone's first mode")
-        XCTAssertTrue(app.staticTexts["Confirm the handoff owner"].exists || app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Confirm the handoff owner'")).firstMatch.exists)
+        XCTAssertTrue(app.taskCard("Confirm the handoff owner").exists, "the day's task, one element per row")
         app.buttons["Month"].tap()
         XCTAssertTrue(app.buttons["Previous month"].waitForExistence(timeout: 3))
         app.buttons["Next month"].tap()
@@ -130,7 +131,7 @@ final class HeyGendaUITests: XCTestCase {
         app.launchEnvironment["HEYGENDA_FIXTURES"] = "1"
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Send the workshop agenda"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.taskCard("Send the workshop agenda").waitForExistence(timeout: 5))
         if #available(iOS 17.0, *) {
             try? app.performAccessibilityAudit(for: [.dynamicType, .sufficientElementDescription]) { issue in
                 // Navigation-bar items cap their text size and show the Large Content Viewer instead (HIG). The two-tone

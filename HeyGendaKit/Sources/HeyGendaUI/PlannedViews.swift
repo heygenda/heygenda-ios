@@ -135,7 +135,8 @@ public struct PlannedView: View {
             HStack(spacing: 2) {
                 Button { step(-1) } label: { Image(systemName: "chevron.left").frame(width: size, height: size).contentShape(Rectangle()) }
                     .buttonStyle(.plain).accessibilityLabel(mode == .month ? "Previous month" : "Previous day")
-                Text(title).appFont(compact ? 17 : 16, .semibold).foregroundStyle(p.text).lineLimit(1)
+                // Two lines rather than a truncated date at large text sizes (accessibility audit: text clipped).
+                Text(title).appFont(compact ? 17 : 16, .semibold).foregroundStyle(p.text).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier("planned-title")
                 Button { step(1) } label: { Image(systemName: "chevron.right").frame(width: size, height: size).contentShape(Rectangle()) }
                     .buttonStyle(.plain).accessibilityLabel(mode == .month ? "Next month" : "Next day")
@@ -177,28 +178,25 @@ public struct PlannedView: View {
             Label(filtered ? "Filtered" : "Filter", systemImage: filtered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                 .frame(minHeight: Space.touch)
         }
-        .accessibilityLabel("Filter by list, tag and completed")
+        // The visible word is the name (label in name); what it filters is the hint.
+        .accessibilityHint("By list, tag and completed")
     }
 
     var filters: some View {
         HStack(spacing: Space.s) {
-            Menu {
-                Button(listFilter == nil ? "✓ All lists" : "All lists") { listFilter = nil }
-                ForEach(model.lists) { l in Button(listFilter == l.id ? "✓ \(l.name)" : l.name) { listFilter = l.id } }
-            } label: {
-                Label(listFilter.flatMap { model.list($0)?.name } ?? "All lists", systemImage: "list.bullet").lineLimit(1)
+            // Native pop-up pickers: a SwiftUI Menu reached VoiceOver on the Mac as a pop-up button without description
+            // or press action (accessibility audit, SET-ACC-01).
+            Picker("Filter by list", selection: $listFilter) {
+                Text("All lists").tag(String?.none)
+                ForEach(model.lists) { l in Text(l.name).tag(String?.some(l.id)) }
             }
-            .menuStyle(.borderlessButton).fixedSize()
-            .accessibilityLabel("Filter by list")
+            .pickerStyle(.menu).labelsHidden().fixedSize().help("Filter by list")
             if !model.tags.isEmpty {
-                Menu {
-                    Button(tagFilter == nil ? "✓ All tags" : "All tags") { tagFilter = nil }
-                    ForEach(model.tags) { t in Button(tagFilter == t.id ? "✓ #\(t.name)" : "#" + t.name) { tagFilter = t.id } }
-                } label: {
-                    Label(tagFilter.flatMap { id in model.tags.first { $0.id == id }.map { "#" + $0.name } } ?? "All tags", systemImage: "tag").lineLimit(1)
+                Picker("Filter by tag", selection: $tagFilter) {
+                    Text("All tags").tag(String?.none)
+                    ForEach(model.tags) { t in Text("#" + t.name).tag(String?.some(t.id)) }
                 }
-                .menuStyle(.borderlessButton).fixedSize()
-                .accessibilityLabel("Filter by tag")
+                .pickerStyle(.menu).labelsHidden().fixedSize().help("Filter by tag")
             }
             Toggle("Show completed", isOn: Binding(get: { model.plannedShowDone }, set: { model.plannedShowDone = $0 }))
                 .fixedSize()
@@ -229,10 +227,11 @@ public struct PlannedView: View {
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(weeks[0], id: \.self) { d in
+                    // Each weekday is a text with its full name, not hidden text (audit: potentially inaccessible text).
                     Text(symbols[d.weekday - 1]).appFont(12, .medium).foregroundStyle(p.muted).frame(maxWidth: .infinity).padding(.vertical, 4)
+                        .accessibilityLabel(Calendar.current.weekdaySymbols[d.weekday - 1])
                 }
             }
-            .accessibilityHidden(true)
             VStack(spacing: 1) {
                 ForEach(weeks, id: \.self) { week in
                     HStack(spacing: 1) {
@@ -257,33 +256,32 @@ public struct PlannedView: View {
         let shown = Array(items.prefix(items.count > capacity ? capacity - 1 : capacity))
         let more = items.count - shown.count
         let count = items.isEmpty ? "no tasks" : items.count == 1 ? "1 task" : "\(items.count) tasks"
-        return VStack(alignment: .leading, spacing: 2) {
-            Button { openDay(d) } label: {
-                HStack(spacing: 4) {
-                    Text("\(d.day)")
-                        .appFont(13, isToday ? .bold : .regular)
-                        .foregroundStyle(isToday ? p.onAccent : inMonth ? p.text : p.muted)
-                        .frame(minWidth: 22, minHeight: 22)
-                        .background(Circle().fill(isToday ? p.accent : Color.clear))
-                    if isToday && !compact { Text("Today").appFont(11, .semibold).foregroundStyle(p.accent) }
-                    Spacer(minLength: 0)
-                }
-                .frame(maxWidth: .infinity, minHeight: compact ? 28 : 24, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Format.longDay(d) + ", " + count + (isToday ? ", today" : ""))
-            .accessibilityAddTraits(isSel ? .isSelected : [])
-            .accessibilityAction(named: "New task on " + Format.longDay(d)) { startNewTask(on: d) }
-            ForEach(shown) { e in label(e, colors[e.task.id], wide: false) }
-            if more > 0 {
-                Button { openDay(d); model.track(.plannerOverflowOpened) } label: {
-                    Text("+\(more) more").appFont(11, .semibold).foregroundStyle(p.accent).frame(maxWidth: .infinity, alignment: .leading)
+        let dayLabel = Format.longDay(d) + ", " + count + (isToday ? ", today" : "")
+        return Group {
+            if compact {
+                // iPhone: the whole cell is one target that opens the day's list (its tasks there have full-size
+                // targets); its chips are a preview, read as part of the cell (SET-ACC-01: 16-pt chips were too small).
+                Button { openDay(d) } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        dayNumber(d, isToday: isToday, inMonth: inMonth)
+                        // A marker per task, not a title cut to a few letters (accessibility audit: text clipped); the
+                        // titles are read as part of the cell's label and shown in full in the day's list.
+                        ForEach(shown) { e in marker(e, colors[e.task.id]) }
+                        if more > 0 { moreText(more).accessibilityHidden(true) }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(more) more on \(Format.longDay(d))")
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(([dayLabel] + items.map { chipText($0, colors[$0.task.id]) }).joined(separator: "; "))
+                .accessibilityAddTraits(isSel ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction { openDay(d) }
+                .accessibilityAction(named: "New task on " + Format.longDay(d)) { startNewTask(on: d) }
+            } else {
+                desktopCell(d, shown, colors, more: more, isToday: isToday, inMonth: inMonth, isSel: isSel, dayLabel: dayLabel)
             }
-            Spacer(minLength: 0)
         }
         .padding(3)
         // Desktop cells share the height so the whole 4–6 week grid fits the window (AL1-SPEC-0024 §6.1).
@@ -297,14 +295,87 @@ public struct PlannedView: View {
         }
     }
 
+    func dayNumber(_ d: CalendarDate, isToday: Bool, inMonth: Bool) -> some View {
+        HStack(spacing: 4) {
+            Text("\(d.day)")
+                .appFont(13, isToday ? .bold : .regular)
+                .foregroundStyle(isToday ? p.onAccent : inMonth ? p.text : p.muted)
+                .frame(minWidth: 22, minHeight: 22)
+                .background(Circle().fill(isToday ? p.accent : Color.clear))
+            if isToday && !compact { Text("Today").appFont(11, .semibold).foregroundStyle(p.accent) }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, minHeight: compact ? 28 : 24, alignment: .leading)
+    }
+
+    func moreText(_ more: Int) -> some View {
+        Text("+\(more) more").appFont(11, .semibold).foregroundStyle(p.accent).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    func desktopCell(_ d: CalendarDate, _ shown: [PlannedCalendar.Entry], _ colors: [String: ColorTag], more: Int,
+                     isToday: Bool, inMonth: Bool, isSel: Bool, dayLabel: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Button { openDay(d) } label: {
+                dayNumber(d, isToday: isToday, inMonth: inMonth).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(dayLabel)
+            .accessibilityAddTraits(isSel ? .isSelected : [])
+            .accessibilityAction(named: "New task on " + Format.longDay(d)) { startNewTask(on: d) }
+            ForEach(shown) { e in label(e, colors[e.task.id], wide: false) }
+            if more > 0 {
+                Button { openDay(d); model.track(.plannerOverflowOpened) } label: { moreText(more) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(more) more on \(Format.longDay(d))")
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
     /// A task label: time, title on one line, the color tag as a subtle fill with an accent bar; completed is subdued and
     /// marked with a check (never color alone).
     func label(_ e: PlannedCalendar.Entry, _ color: ColorTag?, wide: Bool) -> some View {
         let t = e.task
+        return Button { openTask(t.id) } label: { chip(e, color, wide: wide) }
+        .buttonStyle(.plain)
+        .help(t.title)
+        .accessibilityLabel(chipText(e, color))
+        .contextMenu { if !e.projected { moveMenu(t); TaskMenu(task: t) } }
+        #if os(macOS)
+        // Drag onto another day to reschedule (a projected repeat is not the task's own date, so it does not move).
+        .modifier(NavDraggable(payload: e.projected ? nil : t.id, title: t.title))
+        #endif
+    }
+
+    /// The spoken text of an agenda row: the task card's text with the time of this day, or an upcoming repeat.
+    func agendaText(_ e: PlannedCalendar.Entry) -> String {
+        let time = e.task.dueTime.map { "at " + Format.time($0, use24h: model.use24h) }
+        let text = TaskCardText.details(e.task, model: model, dueText: time ?? "")
+        return e.projected ? [text, "upcoming repeat"].filter { !$0.isEmpty }.joined(separator: ", ") : text
+    }
+
+    /// The spoken summary of a month chip: title, time, color tag, completed, repeat.
+    func chipText(_ e: PlannedCalendar.Entry, _ color: ColorTag?) -> String {
+        let t = e.task
         let time = t.dueTime.map { Format.time($0, use24h: model.use24h) }
-        let parts = [t.title, time.map { "at " + $0 }, color.map { $0.label + " tag" }, t.completed ? "completed" : nil, e.projected ? "repeat" : nil]
-        return Button { openTask(t.id) } label: {
-            HStack(spacing: 3) {
+        return [t.title, time.map { "at " + $0 }, color.map { $0.label + " tag" }, t.completed ? "completed" : nil, e.projected ? "repeat" : nil]
+            .compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// iPhone month cell: a task as a short bar in its color tag (else the accent token), subdued when completed.
+    func marker(_ e: PlannedCalendar.Entry, _ color: ColorTag?) -> some View {
+        Capsule()
+            .fill(color.map(p.color) ?? p.accent)
+            .frame(height: 4)
+            .opacity(e.task.completed ? 0.4 : 1)
+            .padding(.vertical, 2)
+            .accessibilityHidden(true)
+    }
+
+    func chip(_ e: PlannedCalendar.Entry, _ color: ColorTag?, wide: Bool) -> some View {
+        let t = e.task
+        let time = t.dueTime.map { Format.time($0, use24h: model.use24h) }
+        return HStack(spacing: 3) {
                 if let color { RoundedRectangle(cornerRadius: 1).fill(p.color(color)).frame(width: 3) }
                 if t.completed { Image(systemName: "checkmark").appFont(9, .bold).foregroundStyle(p.muted) }
                 if e.projected { Image(systemName: "repeat").appFont(9).foregroundStyle(p.muted) }
@@ -320,15 +391,6 @@ public struct PlannedView: View {
             .overlay { if t.id == selectedTask { RoundedRectangle(cornerRadius: 3).stroke(p.accent, lineWidth: 1) } }
             .opacity(t.completed ? 0.7 : 1)
             .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(t.title)
-        .accessibilityLabel(parts.compactMap { $0 }.joined(separator: ", "))
-        .contextMenu { if !e.projected { moveMenu(t); TaskMenu(task: t) } }
-        #if os(macOS)
-        // Drag onto another day to reschedule (a projected repeat is not the task's own date, so it does not move).
-        .modifier(NavDraggable(payload: e.projected ? nil : t.id, title: t.title))
-        #endif
     }
 
     // MARK: Agenda
@@ -343,6 +405,7 @@ public struct PlannedView: View {
                 Text("Nothing planned in the next two weeks.").font(.app(.footnote)).foregroundStyle(p.muted)
             }
         }
+        .accessibilityElement(children: .contain).accessibilityLabel("Agenda") // a named group (SET-ACC-01)
     }
 
     func agendaDay(_ d: CalendarDate, _ entries: [PlannedCalendar.Entry], _ colors: [String: ColorTag], first: Bool) -> some View {
@@ -400,6 +463,9 @@ public struct PlannedView: View {
                     Image(systemName: "bell").font(.app(.caption)).foregroundStyle(p.muted).accessibilityLabel("Has reminders")
                 }
             }
+            // One accessibility element per task row, like the task cards (SET-ACC-01).
+            .taskCardAccessibility(e.task, details: agendaText(e), open: { openTask(e.task.id) },
+                                   complete: e.projected ? nil : { model.complete(e.task) }, star: nil)
         }
     }
 }

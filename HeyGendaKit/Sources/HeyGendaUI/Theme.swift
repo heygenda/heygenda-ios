@@ -224,7 +224,7 @@ public struct Wordmark: View {
             .appFont(size, Wordmark.weight, tracking: Wordmark.tracking, lineHeight: Wordmark.lineHeight)
             .lineLimit(1)
             .fixedSize()
-            .accessibilityElement(children: .ignore)
+            // One Text, so one static-text element: a container (.accessibilityElement) has no role the audit knows.
             .accessibilityLabel(Wordmark.name)
             .accessibilityIdentifier("wordmark")
     }
@@ -337,17 +337,25 @@ public extension Font {
 /// sets the layout height of a single line of text, such as the wordmark (1.1); multi-line text leaves it nil.
 public struct AppFont: ViewModifier {
     @ScaledMetric var size: CGFloat
+    let base: CGFloat
+    let style: Font.TextStyle
     let weight: Font.Weight
     let tracking: CGFloat
     let lineHeight: CGFloat?
     public init(size: CGFloat, weight: Font.Weight, relativeTo style: Font.TextStyle, tracking: CGFloat = 0, lineHeight: CGFloat? = nil) {
         _size = ScaledMetric(wrappedValue: size, relativeTo: style)
+        self.base = size
+        self.style = style
         self.weight = weight
         self.tracking = tracking
         self.lineHeight = lineHeight
     }
     @ViewBuilder public func body(content: Content) -> some View {
-        let styled = content.font(.app(fixedSize: size, weight: weight)).tracking(tracking * size)
+        // A font that scales itself relative to the text style (not a pre-scaled fixed size), so Dynamic Type and the
+        // accessibility audit see text that follows the user's size (SET-ACC-01); the same size at every setting.
+        let font: Font = AppTypeface.isAvailable ? .custom(AppTypeface.postScriptName(weight), size: base, relativeTo: style)
+                                                 : .app(fixedSize: size, weight: weight)
+        let styled = content.font(font).tracking(tracking * size)
         if let lineHeight {
             styled.lineLimit(1).fixedSize().frame(height: (size * lineHeight).rounded(.up))
         } else {
@@ -362,6 +370,16 @@ public extension View {
     @ViewBuilder func macSheetFrame(minWidth: CGFloat, minHeight: CGFloat) -> some View {
         #if os(macOS)
         frame(minWidth: minWidth, minHeight: minHeight)
+        #else
+        self
+        #endif
+    }
+
+    /// An icon button's label on iPhone: at least the 44-pt touch target (accessibility audit "hit region", SET-ACC-01).
+    /// The Mac keeps the icon's own size (pointer targets).
+    @ViewBuilder func touchTarget() -> some View {
+        #if os(iOS)
+        frame(minWidth: Space.touch, minHeight: Space.touch).contentShape(Rectangle())
         #else
         self
         #endif
