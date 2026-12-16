@@ -74,7 +74,9 @@ final class AccessibilityAuditTests: XCTestCase {
             app.launch()
             screen.open(app)
             XCTAssertTrue(screen.ready(app).waitForExistence(timeout: 10), "\(config)/\(screen.name) is shown")
-            Thread.sleep(forTimeInterval: 1) // let the sheet or push animation finish before auditing
+            // Let the sheet or push animation and the first layout finish: with 1 s the audit reported different
+            // transient findings from run to run (e.g. runs 49728871733, 49806649375, 49849706508).
+            Thread.sleep(forTimeInterval: 3)
             // .all: every audit type iOS offers (contrast, element detection, hit region, element description, Dynamic
             // Type, clipped text, traits). No type is excluded; only the exact findings in AccessibilityAuditExclusions.
             try app.performAccessibilityAudit(for: .all) { issue in

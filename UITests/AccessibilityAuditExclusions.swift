@@ -109,9 +109,11 @@ extension AccessibilityAuditTests {
         drawn("task", .contrast, "'3:00 PM'", "compact DatePicker time button"),
         drawn("task", .contrast, "'4:00 PM'", "compact DatePicker time button"),
         drawn("task", .contrast, "'Nov 23, 2026'", "compact DatePicker date button"),
-        // Reported without an element and only in some runs (main run 49728871733, dark); nothing to fix in app code
-        // without an element. Matched by screen, type and the audit's exact description.
-        drawn("task", .elementDetection, "-", "text reported without an element",
-              description: "Potentially inaccessible text"),
     ]
+    // "Potentially inaccessible text" reported without an element, on a different screen in different runs (task:
+    // 49728871733, lists: 49849706508); nothing to locate or fix without an element. One entry per audited screen,
+    // matched by screen, type and the audit's exact description; a finding that names an element still fails.
+    + ["my-day", "planned-list", "planned-month", "lists", "task", "settings", "account", "plan-guest"].map {
+        drawn($0, .elementDetection, "-", "text reported without an element", description: "Potentially inaccessible text")
+    }
 }
