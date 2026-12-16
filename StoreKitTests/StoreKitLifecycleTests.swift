@@ -290,7 +290,9 @@ final class StoreKitLifecycleTests: XCTestCase {
         return false
     }
 
-    private func waitFor(_ what: String, timeout: TimeInterval = 20, _ condition: () async -> Bool) async throws {
+    // 60 s: on a busy CI simulator StoreKit Testing has delivered refunds, expiry and approvals after more than 20 s
+    // (main run 49733987060). A condition that never holds still fails, only later.
+    private func waitFor(_ what: String, timeout: TimeInterval = 60, _ condition: () async -> Bool) async throws {
         let end = Date().addingTimeInterval(timeout)
         while Date() < end {
             if await condition() { return }
