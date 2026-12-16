@@ -219,6 +219,7 @@ struct AccountSettings: View {
                 }
                 Section("Sign in or create an account") {
                     TextField("Email address", text: $email)
+                        .font(.app(.body)) // the app font relative to the text style (Dynamic Type), not the Form default
                         .textContentType(.emailAddress)
                         .autocorrectionDisabled()
                         #if os(iOS)
@@ -227,6 +228,7 @@ struct AccountSettings: View {
                         .disabled(challenge != nil)
                     if challenge != nil {
                         TextField("6-digit code", text: $code)
+                            .font(.app(.body))
                             .textContentType(.oneTimeCode)
                             #if os(iOS)
                             .keyboardType(.numberPad)
