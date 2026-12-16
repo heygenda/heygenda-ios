@@ -70,6 +70,9 @@ extension AccessibilityAuditTests {
         contrast("task", "'Tags'", "text on panel 12.2:1 light, 12.7:1 dark"),
         contrast("task", "'Edit'", "accent on panel 5.6:1 light, 8.4:1 dark"),
         contrast("task", "'Remind me'", "text on panel 12.2:1 light, 12.7:1 dark"),
+        // Reported in main run 49728871733 (dark), not in branch run 49706697126: the audit's readings vary between runs.
+        contrast("task", "'Add reminder'", "text on panel 12.2:1 light, 12.7:1 dark"),
+        contrast("task", "'Repeat'", "text on panel 12.2:1 light, 12.7:1 dark"),
         contrast("plan-guest", "'View plans'", "accent on raised 5.0:1 light, 7.3:1 dark"),
     ]
     // List counts (text-muted on chrome) and the month's day numbers (text or text-muted on panel or raised).
@@ -102,5 +105,13 @@ extension AccessibilityAuditTests {
         drawn("lists", .dynamicType, "-", "List cell content reported without an element",
               description: "Dynamic Type font sizes are partially unsupported"),
         drawn("lists", .contrast, "-", "List content reported without an element", description: "Contrast failed"),
+        // Task detail: the compact DatePicker buttons (UIKit draws their text and background).
+        drawn("task", .contrast, "'3:00 PM'", "compact DatePicker time button"),
+        drawn("task", .contrast, "'4:00 PM'", "compact DatePicker time button"),
+        drawn("task", .contrast, "'Nov 23, 2026'", "compact DatePicker date button"),
+        // Reported without an element and only in some runs (main run 49728871733, dark); nothing to fix in app code
+        // without an element. Matched by screen, type and the audit's exact description.
+        drawn("task", .elementDetection, "-", "text reported without an element",
+              description: "Potentially inaccessible text"),
     ]
 }
