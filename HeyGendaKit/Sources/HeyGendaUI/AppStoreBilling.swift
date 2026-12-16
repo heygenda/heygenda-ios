@@ -27,6 +27,9 @@ public final class AppStoreBilling {
     let enabled: Bool
     let verifier: StoreVerifier
     private var ledger = StoreTransactionLedger()
+    /// Submissions waiting for the server, by ledger key: the same transaction can arrive from the purchase, from
+    /// `Transaction.updates` and from `Transaction.unfinished` at once; later arrivals wait for the first answer.
+    private var inFlight: [String: Task<StoreVerification, Never>] = [:]
     private var products: [String: Product] = [:]
     private var updates: Task<Void, Never>?
 
@@ -120,8 +123,14 @@ public final class AppStoreBilling {
         case .ignoreDuplicate, .unknownProduct, .waitForSignIn, .belongsToAnotherAccount:
             return .notReady // left unfinished: settled later or by the account that bought it
         case .submit:
+            let key = StoreTransactionLedger.key(report)
+            if let running = inFlight[key] { return await running.value } // submitted once; this caller shares the answer
             guard let tenant = app?.storeTenant else { return .notReady }
-            let verdict = await verifier.submit(report, tenant: tenant)
+            let verifier = verifier
+            let submission = Task { await verifier.submit(report, tenant: tenant) }
+            inFlight[key] = submission
+            let verdict = await submission.value
+            inFlight[key] = nil
             if ledger.record(verdict, for: report) { await tx.finish() }
             if verdict == .applied { await app?.storeRefreshAccount() }
             return verdict

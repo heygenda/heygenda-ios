@@ -209,7 +209,7 @@ public struct StoreTransactionLedger: Sendable {
 
     /// A refund or revocation arrives as the same transaction again, now revoked: it is news for the server, not a
     /// duplicate of the purchase that was already settled.
-    static func key(_ report: StoreTransactionReport) -> String { report.revoked ? report.transactionId + ".revoked" : report.transactionId }
+    public static func key(_ report: StoreTransactionReport) -> String { report.revoked ? report.transactionId + ".revoked" : report.transactionId }
 
     public func action(for report: StoreTransactionReport, accountId: String?) -> StoreTransactionAction {
         if settled.contains(StoreTransactionLedger.key(report)) { return .ignoreDuplicate }
